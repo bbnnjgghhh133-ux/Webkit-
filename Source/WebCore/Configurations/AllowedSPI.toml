@@ -84,4 +84,15 @@ symbols = [
 [[staging]]
 symbols = [
     "MACaptionAppearanceCopyPreviewText",
+    "CTFontDescriptorCreateMatchingFontDescriptorsWithOptions",
+]
+
+[[temporary-usage]]
+request = "https://webkit.org/b/OOPS!"
+cleanup = "https://webkit.org/b/OOPS!"
+symbols = [
+    "CGImageMetadataCreateFromData",
+    "CGImageMetadataCreateFromMetadataProperties",
+    "CGImageMetadataCreateMetadataProperties",
+    "CGImageMetadataSerialize",
 ]

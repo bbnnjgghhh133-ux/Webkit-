@@ -353,6 +353,8 @@
 }
 
 [UnsafeWrapper] RetainPtr<CFDictionaryRef> {
+    [Legacy] StructureParam WebCore::ShareableCVPixelBufferConfiguration.m_attributes
+
     [Legacy] StructureParam WebKit::CoreIPCError.userInfo()
     [Legacy] StructureParam WebKit::NetworkSessionCreationParameters.proxyConfiguration
     [Legacy] StructureParam WebKit::SecItemRequestData.m_attributesToMatch
@@ -364,6 +366,7 @@
 }
 
 [UnsafeWrapper] RetainPtr<CFDataRef> {
+    [Legacy] StructureParam WebCore::ShareableHDRImageGainMap.m_metadata
     [Legacy] StructureParam WebCore::MultiRepresentationHEICAttachmentData.data
     [Legacy] StructureParam WebCore::TextAttachmentFileWrapper.data
 
@@ -386,6 +389,7 @@
 
 # Shared Memory
 [SafeWrapper] StructureParam WebCore::ShareableBitmapHandle.m_handle WebCore::SharedMemoryHandle
+[SafeWrapper] StructureParam WebCore::ShareableCVPixelBufferHandle.m_handle WebCore::SharedMemoryHandle
 [SafeWrapper] StructureParam IPC::StreamServerConnectionHandle.buffer WebCore::SharedMemoryHandle
 
 [UnsafeWrapper] std::optional<IPC::SharedBufferReference> {
