@@ -26,8 +26,7 @@
 
 #pragma once
 
-#include <WebCore/JSDOMPromiseDeferred.h>
-#include <WebCore/ScriptExecutionContext.h>
+#include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <wtf/RefCounted.h>
 #include <wtf/text/WTFString.h>
 
@@ -37,6 +36,7 @@ class JSValue;
 
 namespace WebCore {
 
+class ScriptExecutionContext;
 template<typename> class ExceptionOr;
 
 class WritableStreamSink : public RefCounted<WritableStreamSink> {
@@ -62,15 +62,5 @@ private:
 
     WriteCallback m_writeCallback;
 };
-
-inline SimpleWritableStreamSink::SimpleWritableStreamSink(WriteCallback&& writeCallback)
-    : m_writeCallback(WTFMove(writeCallback))
-{
-}
-
-inline void SimpleWritableStreamSink::write(ScriptExecutionContext& context, JSC::JSValue value, DOMPromiseDeferred<void>&& promise)
-{
-    promise.settle(m_writeCallback(context, value));
-}
 
 } // namespace WebCore

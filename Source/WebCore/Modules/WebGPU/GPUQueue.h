@@ -43,6 +43,7 @@
 namespace WebCore {
 
 class GPUBuffer;
+class ScriptExecutionContext;
 struct GPUImageCopyExternalImage;
 
 namespace WebGPU {

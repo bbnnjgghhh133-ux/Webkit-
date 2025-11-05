@@ -31,6 +31,8 @@
 #include "ContextDestructionObserverInlines.h"
 #include "EventLoop.h"
 #include "JSDOMCache.h"
+#include "JSDOMConvertSequences.h"
+#include "JSDOMConvertStrings.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSFetchResponse.h"
 #include "MultiCacheQueryOptions.h"

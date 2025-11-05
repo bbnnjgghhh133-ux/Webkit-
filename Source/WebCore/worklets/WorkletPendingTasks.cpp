@@ -26,13 +26,19 @@
 #include "config.h"
 #include "WorkletPendingTasks.h"
 
+#include "DOMPromiseProxy.h"
 #include "Worklet.h"
 
 namespace WebCore {
 
-WorkletPendingTasks::WorkletPendingTasks(Worklet& worklet, DOMPromiseDeferred<void>&& promise, int counter)
+Ref<WorkletPendingTasks> WorkletPendingTasks::create(Worklet& worklet, PendingTaskPromise&& promise, int counter)
+{
+    return adoptRef(*new WorkletPendingTasks(worklet, WTFMove(promise), counter));
+}
+
+WorkletPendingTasks::WorkletPendingTasks(Worklet& worklet, PendingTaskPromise&& promise, int counter)
     : m_worklet(worklet)
-    , m_promise(WTFMove(promise))
+    , m_promise(makeUniqueRef<PendingTaskPromise>(WTFMove(promise)))
     , m_counter(counter)
 {
     ASSERT(isMainThread());
@@ -46,7 +52,7 @@ void WorkletPendingTasks::abort(Exception&& exception)
         return;
 
     m_counter = -1;
-    m_promise.reject(WTFMove(exception));
+    m_promise->reject(WTFMove(exception));
     if (m_worklet)
         m_worklet->finishPendingTasks(*this);
 }
@@ -60,7 +66,7 @@ void WorkletPendingTasks::decrementCounter()
 
     --m_counter;
     if (!m_counter) {
-        m_promise.resolve();
+        m_promise->resolve();
         if (m_worklet)
             m_worklet->finishPendingTasks(*this);
     }

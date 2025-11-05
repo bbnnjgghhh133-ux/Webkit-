@@ -36,6 +36,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "IDLTypes.h"
 #include "IdentityCredentialProtocol.h"
+#include "JSDOMPromiseDeferred.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "MediationRequirement.h"

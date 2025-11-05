@@ -29,7 +29,7 @@
 
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/DigitalCredentialsProtocols.h>
-#include <WebCore/JSDOMPromiseDeferred.h>
+#include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <WebCore/UnvalidatedDigitalCredentialRequest.h>
 #include <optional>
 #include <wtf/CanMakeWeakPtr.h>
@@ -99,7 +99,7 @@ private:
     bool canTransitionTo(PickerState) const;
     PickerState currentState() const;
     void setState(PickerState);
-    bool hasCurrentPromise() const { return m_currentPromise.has_value(); }
+    bool hasCurrentPromise() const { return !!m_currentPromise; }
     void setCurrentPromise(CredentialPromise&&);
     CredentialPromise* currentPromise();
 
@@ -110,7 +110,7 @@ private:
     explicit CredentialRequestCoordinator(Ref<CredentialRequestCoordinatorClient>&&, Page&);
     const Ref<CredentialRequestCoordinatorClient> m_client;
     PickerState m_state { PickerState::Idle };
-    std::optional<CredentialPromise> m_currentPromise;
+    std::unique_ptr<CredentialPromise> m_currentPromise;
     WeakPtr<Page> m_page;
 };
 

@@ -28,6 +28,7 @@
 
 #if ENABLE(WEBXR_LAYERS) && ENABLE(WEBGPU)
 
+#include "ExceptionOr.h"
 #include "GPUDevice.h"
 #include "WebGPUXRBinding.h"
 #include "WebGPUXREye.h"

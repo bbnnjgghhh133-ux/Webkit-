@@ -31,6 +31,7 @@
 #include "InternalReadableStream.h"
 #include "InternalWritableStream.h"
 #include "InternalWritableStreamWriter.h"
+#include "JSDOMExceptionHandling.h"
 #include "JSDOMPromise.h"
 #include "JSDOMPromiseDeferred.h"
 #include "ReadableStream.h"

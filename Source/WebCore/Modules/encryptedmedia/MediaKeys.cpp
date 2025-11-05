@@ -36,10 +36,12 @@
 #include "CDMInstance.h"
 #include "Document.h"
 #include "EventLoop.h"
+#include "JSDOMConvertBoolean.h"
 #include "JSDOMPromiseDeferred.h"
 #include "Logging.h"
 #include "MediaKeySession.h"
 #include "SharedBuffer.h"
+#include <JavaScriptCore/JSCJSValueInlines.h>
 #include <ranges>
 #include <wtf/Logger.h>
 #include <wtf/LoggerHelper.h>

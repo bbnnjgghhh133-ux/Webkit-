@@ -47,7 +47,7 @@ public:
     }
 
     // Worklet.
-    void addModule(const String& moduleURL, WorkletOptions&&, DOMPromiseDeferred<void>&&) final;
+    void addModule(const String& moduleURL, WorkletOptions&&, Ref<DeferredPromise>&&) final;
     Vector<Ref<WorkletGlobalScopeProxy>> createGlobalScopes() final;
 
 private:

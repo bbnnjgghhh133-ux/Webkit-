@@ -102,11 +102,6 @@ bool WebXRFrame::mustPosesBeLimited(const WebXRSpace& space, const WebXRSpace& b
     return false;
 }
 
-struct WebXRFrame::PopulatedPose {
-    TransformationMatrix transform;
-    bool emulatedPosition { false };
-};
-
 // https://immersive-web.github.io/webxr/#populate-the-pose
 ExceptionOr<std::optional<WebXRFrame::PopulatedPose>> WebXRFrame::populatePose(const Document& document, const WebXRSpace& space, const WebXRSpace& baseSpace)
 {

@@ -31,6 +31,7 @@
 
 #include "Document.h"
 #include "HTMLVideoElementPictureInPicture.h"
+#include "JSDOMConvertBoolean.h"
 #include "JSDOMPromiseDeferred.h"
 #include "PictureInPictureSupport.h"
 #include <wtf/TZoneMallocInlines.h>

@@ -30,6 +30,7 @@
 #include "JSDOMPromiseDeferred.h"
 #include "PaintWorkletGlobalScope.h"
 #include "WorkletGlobalScopeProxy.h"
+#include <JavaScriptCore/JSCJSValueInlines.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -52,16 +53,16 @@ DOMCSSPaintWorklet* DOMCSSPaintWorklet::from(DOMCSSNamespace& css)
 }
 
 // FIXME: Get rid of this override and rely on the standard-compliant Worklet::addModule() instead.
-void PaintWorklet::addModule(const String& moduleURL, WorkletOptions&&, DOMPromiseDeferred<void>&& promise)
+void PaintWorklet::addModule(const String& moduleURL, WorkletOptions&&, Ref<DeferredPromise>&& promise)
 {
     RefPtr document = this->document();
     if (!document) {
-        promise.reject(Exception { ExceptionCode::InvalidStateError, "This frame is detached"_s });
+        promise->reject(Exception { ExceptionCode::InvalidStateError, "This frame is detached"_s });
         return;
     }
 
     if (!document->hasBrowsingContext()) {
-        promise.reject(Exception { ExceptionCode::InvalidStateError, "This document does not have a browsing context"_s });
+        promise->reject(Exception { ExceptionCode::InvalidStateError, "This document does not have a browsing context"_s });
         return;
     }
 
@@ -70,7 +71,7 @@ void PaintWorklet::addModule(const String& moduleURL, WorkletOptions&&, DOMPromi
     // PaintWorklets don't have access to any sensitive APIs so we don't bother tracking taintedness there.
     auto maybeContext = PaintWorkletGlobalScope::tryCreate(*document, ScriptSourceCode(moduleURL, JSC::SourceTaintedOrigin::Untainted));
     if (!maybeContext) [[unlikely]] {
-        promise.reject(Exception { ExceptionCode::OutOfMemoryError });
+        promise->reject(Exception { ExceptionCode::OutOfMemoryError });
         return;
     }
     auto context = maybeContext.releaseNonNull();
@@ -79,7 +80,7 @@ void PaintWorklet::addModule(const String& moduleURL, WorkletOptions&&, DOMPromi
     Locker locker { context->paintDefinitionLock() };
     for (auto& name : context->paintDefinitionMap().keys())
         document->setPaintWorkletGlobalScopeForName(name, context.copyRef());
-    promise.resolve();
+    promise->resolve();
 }
 
 Vector<Ref<WorkletGlobalScopeProxy>> PaintWorklet::createGlobalScopes()

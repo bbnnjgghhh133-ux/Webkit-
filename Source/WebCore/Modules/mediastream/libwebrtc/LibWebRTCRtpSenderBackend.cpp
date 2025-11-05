@@ -37,6 +37,7 @@
 #include "RTCRtpSender.h"
 #include "RTCRtpTransformBackend.h"
 #include "ScriptExecutionContext.h"
+#include <JavaScriptCore/JSCJSValueInlines.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {

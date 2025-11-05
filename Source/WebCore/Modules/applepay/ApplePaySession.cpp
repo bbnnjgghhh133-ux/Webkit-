@@ -50,6 +50,7 @@
 #include "DocumentPage.h"
 #include "EventNames.h"
 #include "EventTargetInlines.h"
+#include "JSDOMConvertBoolean.h"
 #include "JSDOMPromiseDeferred.h"
 #include "LinkIconCollector.h"
 #include "LinkIconType.h"
@@ -66,6 +67,7 @@
 #include "SecurityOrigin.h"
 #include "Settings.h"
 #include "UserGestureIndicator.h"
+#include <JavaScriptCore/JSCJSValueInlines.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>

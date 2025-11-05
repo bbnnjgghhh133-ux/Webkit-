@@ -32,6 +32,8 @@
 #include "ContextDestructionObserverInlines.h"
 #include "DocumentPage.h"
 #include "EventNames.h"
+#include "JSDOMConvertBoolean.h"
+#include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSWebXRHitTestSource.h"
 #include "JSWebXRReferenceSpace.h"
