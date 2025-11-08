@@ -26,6 +26,8 @@
 #pragma once
 
 #include <WebCore/WritableStreamSink.h>
+#include <wtf/ObjectIdentifier.h>
+#include <wtf/ThreadSafeWeakPtr.h>
 
 namespace WebCore {
 

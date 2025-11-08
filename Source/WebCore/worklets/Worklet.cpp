@@ -28,6 +28,7 @@
 
 #include "ContentSecurityPolicy.h"
 #include "ContextDestructionObserverInlines.h"
+#include "DOMPromiseProxy.h"
 #include "DocumentPage.h"
 #include "JSDOMPromiseDeferred.h"
 #include "ScriptSourceCode.h"
@@ -60,22 +61,22 @@ Document* Worklet::document()
 }
 
 // https://www.w3.org/TR/worklets-1/#dom-worklet-addmodule
-void Worklet::addModule(const String& moduleURLString, WorkletOptions&& options, DOMPromiseDeferred<void>&& promise)
+void Worklet::addModule(const String& moduleURLString, WorkletOptions&& options, Ref<DeferredPromise>&& promise)
 {
     RefPtr document = this->document();
     if (!document || !document->page()) {
-        promise.reject(Exception { ExceptionCode::InvalidStateError, "This frame is detached"_s });
+        promise->reject(Exception { ExceptionCode::InvalidStateError, "This frame is detached"_s });
         return;
     }
 
     URL moduleURL = document->completeURL(moduleURLString);
     if (!moduleURL.isValid()) {
-        promise.reject(Exception { ExceptionCode::SyntaxError, "Module URL is invalid"_s });
+        promise->reject(Exception { ExceptionCode::SyntaxError, "Module URL is invalid"_s });
         return;
     }
 
     if (!document->checkedContentSecurityPolicy()->allowScriptFromSource(moduleURL)) {
-        promise.reject(Exception { ExceptionCode::SecurityError, "Not allowed by CSP"_s });
+        promise->reject(Exception { ExceptionCode::SecurityError, "Not allowed by CSP"_s });
         return;
     }
 

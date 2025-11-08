@@ -48,7 +48,7 @@ public:
 
     virtual ~Worklet();
 
-    virtual void addModule(const String& moduleURL, WorkletOptions&&, DOMPromiseDeferred<void>&&);
+    virtual void addModule(const String& moduleURL, WorkletOptions&&, Ref<DeferredPromise>&&);
 
     void finishPendingTasks(WorkletPendingTasks&);
     Document* document();

@@ -30,6 +30,7 @@
 #include "ChromeClient.h"
 #include "CookieConsentDecisionResult.h"
 #include "ExceptionCode.h"
+#include "JSDOMConvertBoolean.h"
 #include "JSDOMPromiseDeferred.h"
 #include "LocalFrame.h"
 #include "Navigator.h"

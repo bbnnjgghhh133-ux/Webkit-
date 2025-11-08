@@ -31,7 +31,6 @@
 #include <WebCore/BasicCredential.h>
 #include <WebCore/DigitalCredentialsProtocols.h>
 #include <WebCore/DigitalCredentialsRequestData.h>
-#include <WebCore/JSDOMPromiseDeferred.h>
 #include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <WebCore/UnvalidatedDigitalCredentialRequest.h>
 #include <wtf/RefPtr.h>
@@ -43,7 +42,6 @@ enum class IdentityCredentialProtocol : uint8_t;
 struct CredentialRequestOptions;
 struct DigitalCredentialRequest;
 struct DigitalCredentialRequestOptions;
-template<typename IDLType> class DOMPromiseDeferred;
 template<typename> class ExceptionOr;
 
 using CredentialPromise = DOMPromiseDeferred<IDLNullable<IDLInterface<BasicCredential>>>;

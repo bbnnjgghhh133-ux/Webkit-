@@ -26,7 +26,7 @@
 #pragma once
 
 #include "EventTarget.h"
-#include "JSDOMPromiseDeferred.h"
+#include "JSDOMPromiseDeferredForward.h"
 #include "LocalDOMWindowProperty.h"
 #include "NavigateEvent.h"
 #include "NavigationHistoryEntry.h"
@@ -58,6 +58,7 @@ struct NavigationAPIMethodTracker : public RefCounted<NavigationAPIMethodTracker
     {
         return adoptRef(*new NavigationAPIMethodTracker(WTFMove(committed), WTFMove(finished), WTFMove(info), WTFMove(serializedState)));
     }
+    ~NavigationAPIMethodTracker();
 
     bool operator==(const NavigationAPIMethodTracker& other) const
     {
@@ -74,14 +75,7 @@ struct NavigationAPIMethodTracker : public RefCounted<NavigationAPIMethodTracker
     Ref<DeferredPromise> finishedPromise;
 
 private:
-    explicit NavigationAPIMethodTracker(Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished, JSC::JSValue&& info, RefPtr<SerializedScriptValue>&& serializedState)
-        : info(info)
-        , serializedState(serializedState)
-        , committedPromise(WTFMove(committed))
-        , finishedPromise(WTFMove(finished))
-        , identifier(NavigationAPIMethodTrackerIdentifier::generate())
-    {
-    }
+    explicit NavigationAPIMethodTracker(Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished, JSC::JSValue&& info, RefPtr<SerializedScriptValue>&& serializedState);
 
     NavigationAPIMethodTrackerIdentifier identifier;
 };

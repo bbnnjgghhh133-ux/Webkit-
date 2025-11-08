@@ -28,7 +28,6 @@
 #if ENABLE(WEB_RTC) && USE(LIBWEBRTC)
 
 #include "ContextDestructionObserverInlines.h"
-#include "JSDOMPromiseDeferred.h"
 #include "LibWebRTCRtpReceiverBackend.h"
 #include "LibWebRTCRtpSenderBackend.h"
 #include "LibWebRTCUtils.h"

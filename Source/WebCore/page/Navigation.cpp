@@ -48,8 +48,11 @@
 #include "HTMLFormElement.h"
 #include "HistoryController.h"
 #include "HistoryItem.h"
+#include "JSDOMConvertAny.h"
+#include "JSDOMConvertInterface.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMPromise.h"
+#include "JSDOMPromiseDeferred.h"
 #include "JSNavigationHistoryEntry.h"
 #include "Logging.h"
 #include "MessagePort.h"
@@ -70,6 +73,17 @@
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
+
+NavigationAPIMethodTracker::NavigationAPIMethodTracker(Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished, JSC::JSValue&& info, RefPtr<SerializedScriptValue>&& serializedState)
+    : info(info)
+    , serializedState(serializedState)
+    , committedPromise(WTFMove(committed))
+    , finishedPromise(WTFMove(finished))
+    , identifier(NavigationAPIMethodTrackerIdentifier::generate())
+{
+}
+
+NavigationAPIMethodTracker::~NavigationAPIMethodTracker() = default;
 
 WTF_MAKE_TZONE_OR_ISO_ALLOCATED_IMPL(Navigation);
 

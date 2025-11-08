@@ -29,9 +29,11 @@
 
 #if ENABLE(WEB_RTC)
 
+#include "JSDOMConvertUnion.h"
 #include "JSRTCEncodedAudioFrame.h"
 #include "JSRTCEncodedVideoFrame.h"
 #include "ReadableStreamSource.h"
+#include "ScriptExecutionContext.h"
 #include "WritableStreamSink.h"
 #include <wtf/TZoneMallocInlines.h>
 

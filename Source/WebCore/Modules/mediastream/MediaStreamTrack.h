@@ -34,7 +34,7 @@
 #include <WebCore/EventTarget.h>
 #include <WebCore/EventTargetInterfaces.h>
 #include <WebCore/IDLTypes.h>
-#include <WebCore/JSDOMPromiseDeferred.h>
+#include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <WebCore/MediaProducer.h>
 #include <WebCore/MediaStreamTrackDataHolder.h>
 #include <WebCore/MediaStreamTrackPrivate.h>
@@ -49,6 +49,7 @@ namespace WebCore {
 
 class AudioSourceProvider;
 class Document;
+class Exception;
 class MediaSessionManagerInterface;
 
 struct MediaTrackConstraints;

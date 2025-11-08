@@ -58,6 +58,7 @@
 #include "SVGSVGElement.h"
 #include "Settings.h"
 #include "UserGestureIndicator.h"
+#include <JavaScriptCore/JSCJSValueInlines.h>
 #include <ranges>
 #include <wtf/LoggerHelper.h>
 #include <wtf/Scope.h>

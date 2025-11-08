@@ -27,7 +27,7 @@
 
 #include "NavigatorUABrandVersion.h"
 #include <WebCore/IDLTypes.h>
-#include <WebCore/JSDOMPromiseDeferred.h>
+#include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <wtf/Forward.h>
 #include <wtf/RefCounted.h>
 
@@ -53,13 +53,9 @@ public:
 private:
     NavigatorUAData();
     NavigatorUAData(Ref<UserAgentStringData>&&);
-    static String createArbitraryVersion();
-    static String createArbitraryBrand();
 
-    bool overrideFromUserAgentString { false };
-    bool mobileOverride { false };
-    inline static LazyNeverDestroyed<Vector<NavigatorUABrandVersion>> m_brands;
-
-    String platformOverride;
+    std::optional<Vector<NavigatorUABrandVersion>> m_brandOverride;
+    std::optional<bool> m_mobileOverride;
+    std::optional<String> m_platformOverride;
 };
 }

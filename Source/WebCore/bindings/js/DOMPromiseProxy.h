@@ -26,12 +26,18 @@
 #pragma once
 
 #include <WebCore/ExceptionOr.h>
-#include <WebCore/JSDOMGlobalObject.h>
+#include <WebCore/IDLTypes.h>
 #include <WebCore/JSDOMPromiseDeferred.h>
 #include <wtf/Function.h>
 #include <wtf/Vector.h>
 
+namespace JSC {
+class JSGlobalObject;
+}
+
 namespace WebCore {
+
+class JSDOMGlobalObject;
 
 template<typename IDLType>
 class DOMPromiseProxy {

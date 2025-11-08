@@ -28,7 +28,9 @@
 
 #include "Exception.h"
 #include "IDLTypes.h"
+#include "JSDOMConvertUnion.h"
 #include "JSDOMGlobalObject.h"
+#include "JSDOMPromiseDeferred.h"
 #include "ScriptExecutionContextInlines.h"
 #include "WebTransportSession.h"
 #include <wtf/CompletionHandler.h>

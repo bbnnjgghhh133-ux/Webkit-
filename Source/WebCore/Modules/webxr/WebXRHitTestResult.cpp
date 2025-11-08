@@ -29,6 +29,9 @@
 #include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(WEBXR_HIT_TEST)
+
+#include "WebXRFrame.h"
+#include "WebXRInputSpace.h"
 #include "WebXRPose.h"
 #include "WebXRRigidTransform.h"
 #include "WebXRSpace.h"
