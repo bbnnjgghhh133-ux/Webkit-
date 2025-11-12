@@ -27,9 +27,11 @@
 
 #include <WebCore/Document.h>
 #include <WebCore/DragActions.h>
+#include <WebCore/DragEventTargetData.h>
 #include <WebCore/DragImage.h>
 #include <WebCore/IntPoint.h>
 #include <WebCore/IntRect.h>
+#include <WebCore/RemoteUserInputEventData.h>
 #include <WebCore/SimpleRange.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Platform.h>
@@ -56,9 +58,8 @@ class PlatformMouseEvent;
 struct DragItem;
 struct DragState;
 struct PromisedAttachmentInfo;
-struct RemoteUserInputEventData;
 
-class DragController {
+class DragController : public CanMakeSingleThreadWeakPtr<DragController> {
     WTF_MAKE_TZONE_ALLOCATED(DragController);
     WTF_MAKE_NONCOPYABLE(DragController);
 public:
@@ -69,7 +70,7 @@ public:
 
     WEBCORE_EXPORT Variant<std::optional<DragOperation>, RemoteUserInputEventData> dragEnteredOrUpdated(LocalFrame&, DragData&&);
     WEBCORE_EXPORT void dragExited(LocalFrame&, DragData&&);
-    WEBCORE_EXPORT bool performDragOperation(DragData&&);
+    WEBCORE_EXPORT DragEventTargetData performDragOperation(DragData&&, LocalFrame&);
     WEBCORE_EXPORT void dragCancelled();
 
     bool mouseIsOverFileInput() const { return m_fileInputElementUnderMouse; }

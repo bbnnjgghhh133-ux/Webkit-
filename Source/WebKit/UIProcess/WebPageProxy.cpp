@@ -126,6 +126,7 @@
 #include "RemoteWebTouchEvent.h"
 #include "RestrictedOpenerType.h"
 #include "RunJavaScriptParameters.h"
+#include "SandboxExtension.h"
 #include "SharedBufferReference.h"
 #include "SpeechRecognitionPermissionManager.h"
 #include "SpeechRecognitionRemoteRealtimeMediaSource.h"
@@ -229,6 +230,7 @@
 #include <WebCore/DigitalCredentialsResponseData.h>
 #include <WebCore/DragController.h>
 #include <WebCore/DragData.h>
+#include <WebCore/DragEventTargetData.h>
 #include <WebCore/ElementContext.h>
 #include <WebCore/EventNames.h>
 #include <WebCore/ExceptionCode.h>
@@ -3851,6 +3853,32 @@ void WebPageProxy::dragExited(DragData& dragData)
     performDragControllerAction(DragControllerAction::Exited, dragData);
 }
 
+#if PLATFORM(COCOA)
+void WebPageProxy::propagateDragAndDrop(FrameIdentifier frameID, DragData&& dragData, std::optional<SandboxExtension::Handle>&& sandboxExtensionHandle, std::optional<Vector<SandboxExtension::Handle>>&& sandboxExtensionsForUpload)
+{
+    DragData dragDataCopy(dragData);
+
+    grantAccessToCurrentPasteboardData(dragDataCopy.pasteboardName(), [] () { }, frameID);
+    sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::WebPage::PerformDragOperation(frameID, WTF::move(dragData), WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionsForUpload)), [weakThis = WeakPtr { *this }, dragDataCopy = WTF::move(dragDataCopy), frameID] (std::optional<WebCore::DragEventTargetData> dragEventTargetData, std::optional<SandboxExtension::Handle>&& sandboxExtensionHandle, std::optional<Vector<SandboxExtension::Handle>>&& sandboxExtensionsForUpload) mutable {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+
+        if (!dragEventTargetData) {
+            protectedThis->protectedPageClient()->didPerformDragOperation(false);
+            return;
+        }
+
+        WTF::switchOn(dragEventTargetData.value(), [&protectedThis](WebCore::DragEventHandled handled) {
+            protectedThis->protectedPageClient()->didPerformDragOperation(static_cast<bool>(handled));
+        }, [&protectedThis, frameID, &dragDataCopy, &sandboxExtensionHandle, &sandboxExtensionsForUpload](FrameIdentifier targetFrameID) mutable {
+            if (targetFrameID != frameID)
+                protectedThis->propagateDragAndDrop(targetFrameID, WTF::move(dragDataCopy), WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionsForUpload));
+        });
+    });
+}
+#endif
+
 void WebPageProxy::performDragOperation(DragData& dragData, const String& dragStorageName, SandboxExtension::Handle&& sandboxExtensionHandle, Vector<SandboxExtension::Handle>&& sandboxExtensionsForUpload)
 {
     if (!hasRunningProcess())
@@ -3865,16 +3893,31 @@ void WebPageProxy::performDragOperation(DragData& dragData, const String& dragSt
 
     performDragControllerAction(DragControllerAction::PerformDragOperation, dragData);
 #elif PLATFORM(COCOA)
-    grantAccessToCurrentPasteboardData(dragStorageName, [this, protectedThis = Ref { *this }, dragStorageName, dragData = WTF::move(dragData), sandboxExtensionHandle = WTF::move(sandboxExtensionHandle), sandboxExtensionsForUpload = WTF::move(sandboxExtensionsForUpload)] () mutable {
-        sendWithAsyncReply(Messages::WebPage::PerformDragOperation(dragData, WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionsForUpload)), [this, protectedThis = Ref { *this }] (bool handled) {
-            if (RefPtr pageClient = this->pageClient())
-                pageClient->didPerformDragOperation(handled);
+    grantAccessToCurrentPasteboardData(dragStorageName, [weakThis = WeakPtr { *this }, dragStorageName, dragData = WTF::move(dragData), sandboxExtensionHandle = WTF::move(sandboxExtensionHandle), sandboxExtensionsForUpload = WTF::move(sandboxExtensionsForUpload)] () mutable {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+
+        DragData dragDataCopy(dragData);
+
+        protectedThis->sendWithAsyncReplyToProcessContainingFrame(protectedThis->m_mainFrame->frameID(), Messages::WebPage::PerformDragOperation(protectedThis->m_mainFrame->frameID(), WTF::move(dragData), WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionsForUpload)), [protectedThis, frameID = protectedThis->m_mainFrame->frameID(), dragDataCopy = WTF::move(dragDataCopy)] (std::optional<WebCore::DragEventTargetData> dragEventTargetData, std::optional<SandboxExtension::Handle>&& sandboxExtensionHandle, std::optional<Vector<SandboxExtension::Handle>>&& sandboxExtensionsForUpload) mutable {
+            if (!dragEventTargetData) {
+                protectedThis->protectedPageClient()->didPerformDragOperation(false);
+                return;
+            }
+
+            WTF::switchOn(*dragEventTargetData, [&protectedThis](WebCore::DragEventHandled handled) {
+                auto handledBool = static_cast<bool>(handled);
+                protectedThis->protectedPageClient()->didPerformDragOperation(handledBool);
+            }, [&protectedThis, &dragDataCopy, &sandboxExtensionHandle, &sandboxExtensionsForUpload, frameID](FrameIdentifier targetFrameID) {
+                if (targetFrameID != frameID)
+                    protectedThis->propagateDragAndDrop(targetFrameID, WTF::move(dragDataCopy), WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionsForUpload));
+            });
         });
     });
 #else
-    sendWithAsyncReply(Messages::WebPage::PerformDragOperation(dragData, WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionsForUpload)), [this, protectedThis = Ref { *this }] (bool handled) {
-        if (RefPtr pageClient = this->pageClient())
-            pageClient->didPerformDragOperation(handled);
+    sendWithAsyncReplyToProcessContainingFrame(m_mainFrame->frameID(), Messages::WebPage::PerformDragOperation(m_mainFrame->frameID(), WTF::move(dragData), WTF::move(sandboxExtensionHandle), WTF::move(sandboxExtensionsForUpload)), [protectedThis = Ref { *this }, frameID = m_mainFrame->frameID()] (std::optional<WebCore::DragEventTargetData> dragEventTargetData, std::optional<SandboxExtension::Handle>&& sandboxExtensionHandle, std::optional<Vector<SandboxExtension::Handle>>&& sandboxExtensionsForUpload) mutable {
+        protectedPageClient()->didPerformDragOperation(std::holds_alternative<DragEventHandled>(dragEventTargetData) && (std::get<DragEventHandled>(dragEventTargetData) == DragEventHandled::Yes));
     });
 #endif
 }
