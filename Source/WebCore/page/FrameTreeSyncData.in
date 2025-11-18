@@ -29,3 +29,8 @@
 FrameCanCreatePaymentSession : bool
 FrameDocumentSecurityOrigin : RefPtr<WebCore::SecurityOrigin> [Headers=<WebCore/SecurityOrigin.h>]
 FrameURLProtocol : String [Headers=<wtf/text/WTFString.h>]
+CookieURL : URL [Headers=<wtf/URL.h>]
+FrameDocumentCOEP : WebCore::CrossOriginEmbedderPolicy [Headers=<WebCore/CrossOriginEmbedderPolicy.h>]
+FrameDocumentCOOP : WebCore::CrossOriginOpenerPolicy [Headers=<WebCore/CrossOriginOpenerPolicy.h>]
+FrameDocumentIsSameOriginAsTopDocument : bool
+FrameDocumentCSPHeaders : WebCore::ContentSecurityPolicyResponseHeaders [Headers=<WebCore/ContentSecurityPolicyResponseHeaders.h>]
