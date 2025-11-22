@@ -50,6 +50,11 @@ const FontCascade& TextBox::fontCascade() const
     return style().fontCascade();
 }
 
+const CheckedRef<const FontCascade> TextBox::checkedFontCascade() const
+{
+    return fontCascade();
+}
+
 TextBoxIterator::TextBoxIterator(Box::PathVariant&& pathVariant)
     : LeafBoxIterator(WTFMove(pathVariant))
 {

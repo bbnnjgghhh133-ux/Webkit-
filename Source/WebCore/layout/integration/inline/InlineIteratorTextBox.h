@@ -46,6 +46,7 @@ public:
     TextBoxSelectableRange selectableRange() const;
 
     const FontCascade& fontCascade() const;
+    const CheckedRef<const FontCascade> checkedFontCascade() const;
 
     inline TextRun textRun(TextRunMode = TextRunMode::Painting) const;
 

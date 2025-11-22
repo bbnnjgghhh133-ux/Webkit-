@@ -112,7 +112,7 @@ public:
 
 private:
     void fired() override;
-    RenderText& m_renderer;
+    CheckedRef<RenderText> m_renderer;
     unsigned m_offsetAfterLastTypedCharacter { 0 };
 };
 
@@ -132,7 +132,7 @@ inline SecureTextTimer::SecureTextTimer(RenderText& renderer)
 inline void SecureTextTimer::restart(unsigned offsetAfterLastTypedCharacter)
 {
     m_offsetAfterLastTypedCharacter = offsetAfterLastTypedCharacter;
-    startOneShot(1_s * m_renderer.settings().passwordEchoDurationInSeconds());
+    startOneShot(1_s * m_renderer->settings().passwordEchoDurationInSeconds());
 }
 
 inline unsigned SecureTextTimer::takeOffsetAfterLastTypedCharacter()
@@ -144,9 +144,10 @@ inline unsigned SecureTextTimer::takeOffsetAfterLastTypedCharacter()
 
 void SecureTextTimer::fired()
 {
-    ASSERT(secureTextTimers().get(m_renderer) == this);
+    CheckedRef renderer = m_renderer.get();
+    ASSERT(secureTextTimers().get(renderer) == this);
     m_offsetAfterLastTypedCharacter = 0;
-    m_renderer.setText(m_renderer.text(), true /* forcing setting text as it may be masked later */);
+    renderer->setText(renderer->text(), true /* forcing setting text as it may be masked later */);
 }
 
 static HashMap<SingleThreadWeakRef<const RenderText>, String>& originalTextMap()
@@ -299,8 +300,10 @@ static LayoutRect selectionRectForTextBox(const InlineIterator::TextBox& textBox
     auto selectionRect = LayoutRect { 0, lineSelectionRect.y(), textBox.logicalWidth(), lineSelectionRect.height() };
 
     auto textRun = textBox.textRun();
-    if (clampedStart || clampedEnd != textRun.length())
-        textBox.fontCascade().adjustSelectionRectForText(textBox.renderer().canUseSimplifiedTextMeasuring().value_or(false), textRun, selectionRect, clampedStart, clampedEnd);
+    if (clampedStart || clampedEnd != textRun.length()) {
+        CheckedRef renderer = textBox.renderer();
+        textBox.checkedFontCascade()->adjustSelectionRectForText(renderer->canUseSimplifiedTextMeasuring().value_or(false), textRun, selectionRect, clampedStart, clampedEnd);
+    }
 
     if (!textBox.writingMode().isLogicalLeftLineLeft())
         selectionRect.setX(textBox.logicalWidth() - selectionRect.maxX());
@@ -322,7 +325,8 @@ static unsigned offsetForPositionInRun(const InlineIterator::TextBox& textBox, f
 
     if (!textBox.writingMode().isLogicalLeftLineLeft())
         runPosition = textBox.logicalWidth() - runPosition;
-    return textBox.fontCascade().offsetForPosition(textBox.textRun(InlineIterator::TextRunMode::Editing), runPosition, true);
+    auto textRun = textBox.textRun(InlineIterator::TextRunMode::Editing);
+    return textBox.checkedFontCascade()->offsetForPosition(textRun, runPosition, true);
 }
 
 inline RenderText::RenderText(Type type, Node& node, const String& text)
@@ -373,9 +377,9 @@ Text* RenderText::textNode() const
 
 bool RenderText::computeUseBackslashAsYenSymbol() const
 {
-    const RenderStyle& style = this->style();
-    const auto& fontDescription = style.fontDescription();
-    if (style.fontCascade().useBackslashAsYenSymbol())
+    CheckedRef style = this->style();
+    const auto& fontDescription = style->fontDescription();
+    if (style->fontCascade().useBackslashAsYenSymbol())
         return true;
     if (fontDescription.isSpecifiedFont())
         return false;
@@ -387,13 +391,13 @@ bool RenderText::computeUseBackslashAsYenSymbol() const
 
 void RenderText::initiateFontLoadingByAccessingGlyphDataAndComputeCanUseSimplifiedTextMeasuring(const String& textContent)
 {
-    auto& style = this->style();
-    auto& fontCascade = style.fontCascade();
+    CheckedRef style = this->style();
+    CheckedRef fontCascade = style->fontCascade();
     // See webkit.org/b/252668
     auto fontVariant = AutoVariant;
     m_canUseSimplifiedTextMeasuring = canUseSimpleFontCodePath();
 #if USE(FONT_VARIANT_VIA_FEATURES)
-    auto fontVariantCaps = fontCascade.fontDescription().variantCaps();
+    auto fontVariantCaps = fontCascade->fontDescription().variantCaps();
     if (fontVariantCaps == FontVariantCaps::Small || fontVariantCaps == FontVariantCaps::AllSmall || fontVariantCaps ==  FontVariantCaps::Petite || fontVariantCaps == FontVariantCaps::AllPetite) {
         // This matches the behavior of ComplexTextController::collectComplexTextRuns(): that function doesn't perform font fallback
         // on the capitalized characters when small caps is enabled, so we shouldn't here either.
@@ -401,15 +405,15 @@ void RenderText::initiateFontLoadingByAccessingGlyphDataAndComputeCanUseSimplifi
         m_canUseSimplifiedTextMeasuring = false;
     }
 #endif
-    auto whitespaceIsCollapsed = style.collapseWhiteSpace();
-    Ref primaryFont = fontCascade.primaryFont();
-    m_canUseSimplifiedTextMeasuring = *m_canUseSimplifiedTextMeasuring && !fontCascade.wordSpacing() && !fontCascade.letterSpacing() && !primaryFont->syntheticBoldOffset() && (&firstLineStyle() == &style || &fontCascade == &firstLineStyle().fontCascade());
+    auto whitespaceIsCollapsed = style->collapseWhiteSpace();
+    Ref primaryFont = fontCascade->primaryFont();
+    m_canUseSimplifiedTextMeasuring = *m_canUseSimplifiedTextMeasuring && !fontCascade->wordSpacing() && !fontCascade->letterSpacing() && !primaryFont->syntheticBoldOffset() && (&firstLineStyle() == style.ptr() || fontCascade.ptr() == &firstLineStyle().fontCascade());
 
     if (*m_canUseSimplifiedTextMeasuring) {
         // Additional check on the font codepath.
         auto run = TextRun { textContent };
         run.setCharacterScanForCodePath(false);
-        m_canUseSimplifiedTextMeasuring = fontCascade.codePath(run) == FontCascade::CodePath::Simple;
+        m_canUseSimplifiedTextMeasuring = fontCascade->codePath(run) == FontCascade::CodePath::Simple;
     }
 
     m_hasPositionDependentContentWidth = false;
@@ -422,7 +426,7 @@ void RenderText::initiateFontLoadingByAccessingGlyphDataAndComputeCanUseSimplifi
             if (hasSeen.testAndSet(character))
                 continue;
         }
-        m_canUseSimplifiedTextMeasuring = *m_canUseSimplifiedTextMeasuring && fontCascade.canUseSimplifiedTextMeasuring(character, fontVariant, whitespaceIsCollapsed, primaryFont);
+        m_canUseSimplifiedTextMeasuring = *m_canUseSimplifiedTextMeasuring && fontCascade->canUseSimplifiedTextMeasuring(character, fontVariant, whitespaceIsCollapsed, primaryFont);
         m_hasPositionDependentContentWidth = *m_hasPositionDependentContentWidth || character == tabCharacter;
         m_hasStrongDirectionalityContent = *m_hasStrongDirectionalityContent || (mayHaveStrongDirectionalityContent && Layout::TextUtil::isStrongDirectionalityCharacter(character));
     }
@@ -439,7 +443,7 @@ void RenderText::styleDidChange(StyleDifference diff, const RenderStyle* oldStyl
         m_knownToHaveNoOverflowAndNoFallbackFonts = false;
     }
 
-    const RenderStyle& newStyle = style();
+    CheckedRef newStyle = style();
     if (!oldStyle)
         initiateFontLoadingByAccessingGlyphDataAndComputeCanUseSimplifiedTextMeasuring(m_text);
     if (oldStyle && !oldStyle->fontCascadeEqual(newStyle))
@@ -449,14 +453,14 @@ void RenderText::styleDidChange(StyleDifference diff, const RenderStyle* oldStyl
     if (!oldStyle) {
         m_useBackslashAsYenSymbol = computeUseBackslashAsYenSymbol();
         needsResetText = m_useBackslashAsYenSymbol;
-    } else if (oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle.fontCascade().useBackslashAsYenSymbol()) {
+    } else if (oldStyle->fontCascade().useBackslashAsYenSymbol() != newStyle->fontCascade().useBackslashAsYenSymbol()) {
         m_useBackslashAsYenSymbol = computeUseBackslashAsYenSymbol();
         needsResetText = true;
     }
 
     auto oldTransform = oldStyle ? oldStyle->textTransform() : Style::TextTransform { CSS::Keyword::None { } };
     TextSecurity oldSecurity = oldStyle ? oldStyle->textSecurity() : TextSecurity::None;
-    if (needsResetText || oldTransform != newStyle.textTransform() || oldSecurity != newStyle.textSecurity())
+    if (needsResetText || oldTransform != newStyle->textTransform() || oldSecurity != newStyle->textSecurity())
         RenderText::setText(originalText(), true);
 
     // FIXME: First line change on the block comes in as equal on text.
@@ -464,10 +468,10 @@ void RenderText::styleDidChange(StyleDifference diff, const RenderStyle* oldStyl
     if (needsLayoutBoxStyleUpdate)
         LayoutIntegration::LineLayout::updateStyle(*this);
 
-    if (CheckedPtr cache = document().existingAXObjectCache())
+    if (Ref doc = document(); CheckedPtr cache = doc->existingAXObjectCache())
         cache->onStyleChange(*this, diff, oldStyle, newStyle);
 
-    setHorizontalWritingMode(newStyle.writingMode().isHorizontal());
+    setHorizontalWritingMode(newStyle->writingMode().isHorizontal());
 }
 
 void RenderText::willBeDestroyed()
@@ -659,8 +663,11 @@ static Vector<LayoutRect> characterRects(const InlineIterator::TextBox& run, uns
 
     auto lineSelectionRect = LineSelection::logicalRect(*run.lineBox());
     auto selectionRect = LayoutRect { run.logicalLeftIgnoringInlineDirection(), lineSelectionRect.y(), run.logicalWidth(), lineSelectionRect.height() };
-    return run.fontCascade().characterSelectionRectsForText(run.textRun(), selectionRect, clampedStart, clampedEnd).map([&](auto& characterRect) {
-        return snappedSelectionRect(characterRect, run.logicalRightIgnoringInlineDirection(), run.writingMode());
+    auto textRun = run.textRun();
+    auto rightEdge = run.logicalRightIgnoringInlineDirection();
+    auto writingMode = run.writingMode();
+    return run.checkedFontCascade()->characterSelectionRectsForText(textRun, selectionRect, clampedStart, clampedEnd).map([rightEdge, writingMode](auto& characterRect) {
+        return snappedSelectionRect(characterRect, rightEdge, writingMode);
     });
 }
 
@@ -800,7 +807,8 @@ static PositionWithAffinity createPositionWithAffinityForBox(const InlineIterato
         affinity = offset > run->minimumCaretOffset() ? Affinity::Upstream : Affinity::Downstream;
         break;
     }
-    return run->renderer().createPositionWithAffinity(offset, affinity);
+    CheckedRef renderer = run->renderer();
+    return renderer->createPositionWithAffinity(offset, affinity);
 }
 
 static PositionWithAffinity createPositionWithAffinityAfterAdjustingOffsetForBiDi(const InlineIterator::TextBoxIterator& run, unsigned offset, ShouldAffinityBeDownstream shouldAffinityBeDownstream)
@@ -813,8 +821,9 @@ static PositionWithAffinity createPositionWithAffinityAfterAdjustingOffsetForBiD
         // offset is on the left edge
 
         auto previousRun = run->nextLineLeftwardOnLineIgnoringLineBreak();
+        CheckedRef renderer = run->renderer();
         if ((previousRun && previousRun->bidiLevel() == run->bidiLevel())
-            || run->renderer().containingBlock()->writingMode().bidiDirection() == run->direction()) // FIXME: left on 12CBA
+            || CheckedPtr { renderer->containingBlock() }->writingMode().bidiDirection() == run->direction()) // FIXME: left on 12CBA
             return createPositionWithAffinityForBox(run, run->leftmostCaretOffset(), shouldAffinityBeDownstream);
 
         if (previousRun && previousRun->bidiLevel() > run->bidiLevel()) {
@@ -844,8 +853,9 @@ static PositionWithAffinity createPositionWithAffinityAfterAdjustingOffsetForBiD
     }
 
     auto nextRun = run->nextLineRightwardOnLineIgnoringLineBreak();
+    CheckedRef runRenderer = run->renderer();
     if ((nextRun && nextRun->bidiLevel() == run->bidiLevel())
-        || run->renderer().containingBlock()->writingMode().bidiDirection() == run->direction())
+        || CheckedPtr { runRenderer->containingBlock() }->writingMode().bidiDirection() == run->direction())
         return createPositionWithAffinityForBox(run, run->rightmostCaretOffset(), shouldAffinityBeDownstream);
 
     // offset is on the right edge
@@ -950,8 +960,10 @@ ALWAYS_INLINE float RenderText::widthFromCache(const FontCascade& fontCascade, u
 
 ALWAYS_INLINE float RenderText::widthFromCacheConsideringPossibleTrailingSpace(const RenderStyle& style, const FontCascade& font, unsigned startIndex, unsigned wordLen, float xPos, bool currentCharacterIsSpace, WordTrailingSpace& wordTrailingSpace, SingleThreadWeakHashSet<const Font>& fallbackFonts, GlyphOverflow& glyphOverflow) const
 {
-    return measureTextConsideringPossibleTrailingSpace(currentCharacterIsSpace, startIndex, wordLen, wordTrailingSpace, fallbackFonts, [&] (unsigned from, unsigned len) {
-        return widthFromCache(font, from, len, xPos, &fallbackFonts, &glyphOverflow, style);
+    CheckedRef styleRef = style;
+    CheckedRef fontRef = font;
+    return measureTextConsideringPossibleTrailingSpace(currentCharacterIsSpace, startIndex, wordLen, wordTrailingSpace, fallbackFonts, [this, &styleRef, &fontRef, xPos, &fallbackFonts, &glyphOverflow] (unsigned from, unsigned len) {
+        return widthFromCache(fontRef.get(), from, len, xPos, &fallbackFonts, &glyphOverflow, styleRef.get());
     });
 }
 
@@ -974,8 +986,8 @@ float RenderText::hangablePunctuationStartWidth(unsigned index) const
     if (!isHangablePunctuationAtLineStart(text()[index]))
         return 0;
 
-    auto& style = this->style();
-    return widthFromCache(style.fontCascade(), index, 1, 0, 0, 0, style);
+    CheckedRef style = this->style();
+    return widthFromCache(style->checkedFontCascade(), index, 1, 0, 0, 0, style);
 }
 
 float RenderText::hangablePunctuationEndWidth(unsigned index) const
@@ -987,8 +999,8 @@ float RenderText::hangablePunctuationEndWidth(unsigned index) const
     if (!isHangablePunctuationAtLineEnd(text()[index]))
         return 0;
 
-    auto& style = this->style();
-    return widthFromCache(style.fontCascade(), index, 1, 0, 0, 0, style);
+    CheckedRef style = this->style();
+    return widthFromCache(style->checkedFontCascade(), index, 1, 0, 0, 0, style);
 }
 
 bool RenderText::isHangableStopOrComma(char16_t c)
@@ -1029,8 +1041,8 @@ unsigned RenderText::lastCharacterIndexStrippingSpaces() const
 
 RenderText::Widths RenderText::trimmedPreferredWidths(float leadWidth, bool& stripFrontSpaces)
 {
-    auto& style = this->style();
-    bool collapseWhiteSpace = style.collapseWhiteSpace();
+    CheckedRef style = this->style();
+    bool collapseWhiteSpace = style->collapseWhiteSpace();
 
     if (!collapseWhiteSpace)
         stripFrontSpaces = false;
@@ -1060,22 +1072,24 @@ RenderText::Widths RenderText::trimmedPreferredWidths(float leadWidth, bool& str
     widths.hasBreak = m_hasBreak;
     widths.endsWithBreak = m_hasBreak && text()[length - 1] == '\n';
 
-    if (text()[0] == ' ' || (text()[0] == '\n' && !style.preserveNewline()) || text()[0] == '\t') {
-        auto& font = style.fontCascade(); // FIXME: This ignores first-line.
-        if (stripFrontSpaces)
-            widths.max -= font.width(RenderBlock::constructTextRun(span(space), style));
+    if (text()[0] == ' ' || (text()[0] == '\n' && !style->preserveNewline()) || text()[0] == '\t') {
+        CheckedRef font = style->fontCascade(); // FIXME: This ignores first-line.
+        if (stripFrontSpaces) {
+            TextRun constructedTextRun = RenderBlock::constructTextRun(span(space), style);
+            widths.max -= font->width(constructedTextRun);
+        }
         else
-            widths.max += font.wordSpacing();
+            widths.max += font->wordSpacing();
     }
 
     stripFrontSpaces = collapseWhiteSpace && m_hasEndWS;
 
-    if (!style.autoWrap() || widths.min > widths.max)
+    if (!style->autoWrap() || widths.min > widths.max)
         widths.min = widths.max;
 
     // Compute our max widths by scanning the string for newlines.
     if (widths.hasBreak) {
-        auto& font = style.fontCascade(); // FIXME: This ignores first-line.
+        CheckedRef font = style->fontCascade(); // FIXME: This ignores first-line.
         bool firstLine = true;
         widths.beginMax = widths.max;
         widths.endMax = widths.max;
@@ -1173,8 +1187,8 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, bool forcedMinMa
 
 static inline float hyphenWidth(RenderText& renderer, const FontCascade& font)
 {
-    const RenderStyle& style = renderer.style();
-    auto textRun = RenderBlock::constructTextRun(style.hyphenString().string(), style);
+    CheckedRef style = renderer.style();
+    auto textRun = RenderBlock::constructTextRun(style->hyphenString().string(), style);
     return font.width(textRun);
 }
 
@@ -1247,14 +1261,14 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
     m_hasBeginWS = false;
     m_hasEndWS = false;
 
-    auto& style = this->style();
-    auto& font = style.fontCascade(); // FIXME: This ignores first-line.
-    float wordSpacing = font.wordSpacing();
+    CheckedRef style = this->style();
+    CheckedRef font = style->fontCascade(); // FIXME: This ignores first-line.
+    float wordSpacing = font->wordSpacing();
     auto& string = text();
     unsigned length = string.length();
-    auto iteratorMode = mapLineBreakToIteratorMode(style.lineBreak());
-    auto contentAnalysis = mapWordBreakToContentAnalysis(style.wordBreak());
-    CachedLineBreakIteratorFactory lineBreakIteratorFactory(string, Style::toPlatform(style.computedLocale()), iteratorMode, contentAnalysis);
+    auto iteratorMode = mapLineBreakToIteratorMode(style->lineBreak());
+    auto contentAnalysis = mapWordBreakToContentAnalysis(style->wordBreak());
+    CachedLineBreakIteratorFactory lineBreakIteratorFactory(string, Style::toPlatform(style->computedLocale()), iteratorMode, contentAnalysis);
     bool needsWordSpacing = false;
     bool ignoringSpaces = false;
     bool isSpace = false;
@@ -1269,24 +1283,24 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
     float maxWordWidth = std::numeric_limits<float>::max();
     unsigned minimumPrefixLength = 0;
     unsigned minimumSuffixLength = 0;
-    if (style.hyphens() == Hyphens::Auto && canHyphenate(Style::toPlatform(style.computedLocale()))) {
+    if (style->hyphens() == Hyphens::Auto && canHyphenate(Style::toPlatform(style->computedLocale()))) {
         maxWordWidth = 0;
 
         // Map 'hyphenate-limit-{before,after}: auto;' to 2.
-        minimumPrefixLength = style.hyphenateLimitBefore().tryValue().value_or(2).value;
-        minimumSuffixLength = style.hyphenateLimitAfter().tryValue().value_or(2).value;
+        minimumPrefixLength = style->hyphenateLimitBefore().tryValue().value_or(2).value;
+        minimumSuffixLength = style->hyphenateLimitAfter().tryValue().value_or(2).value;
     }
 
     std::optional<LayoutUnit> firstGlyphLeftOverflow;
 
-    bool breakNBSP = style.autoWrap() && style.nbspMode() == NBSPMode::Space;
-    
-    bool breakAnywhere = style.lineBreak() == LineBreak::Anywhere && style.autoWrap();
+    bool breakNBSP = style->autoWrap() && style->nbspMode() == NBSPMode::Space;
+
+    bool breakAnywhere = style->lineBreak() == LineBreak::Anywhere && style->autoWrap();
     // Note the deliberate omission of word-wrap/overflow-wrap's break-word value from this breakAll check.
     // Those do not affect minimum preferred sizes. Note that break-word is a non-standard value for
     // word-break, but we support it as though it means break-all.
-    bool breakAll = (style.wordBreak() == WordBreak::BreakAll || style.wordBreak() == WordBreak::BreakWord || style.overflowWrap() == OverflowWrap::Anywhere) && style.autoWrap();
-    bool keepAllWords = style.wordBreak() == WordBreak::KeepAll;
+    bool breakAll = (style->wordBreak() == WordBreak::BreakAll || style->wordBreak() == WordBreak::BreakWord || style->overflowWrap() == OverflowWrap::Anywhere) && style->autoWrap();
+    bool keepAllWords = style->wordBreak() == WordBreak::KeepAll;
     bool canUseLineBreakShortcut = iteratorMode == TextBreakIterator::LineMode::Behavior::Default
         && contentAnalysis == TextBreakIterator::ContentAnalysis::Mechanical;
 
@@ -1297,14 +1311,14 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
 
         bool isNewline = false;
         if (c == '\n') {
-            if (style.preserveNewline()) {
+            if (style->preserveNewline()) {
                 m_hasBreak = true;
                 isNewline = true;
                 isSpace = false;
             } else
                 isSpace = true;
         } else if (c == '\t') {
-            if (!style.collapseWhiteSpace()) {
+            if (!style->collapseWhiteSpace()) {
                 m_hasTab = true;
                 isSpace = false;
             } else
@@ -1317,7 +1331,7 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
         if ((isSpace || isNewline) && i == length - 1)
             m_hasEndWS = true;
 
-        ignoringSpaces |= style.collapseWhiteSpace() && previousCharacterIsSpace && isSpace;
+        ignoringSpaces |= style->collapseWhiteSpace() && previousCharacterIsSpace && isSpace;
         ignoringSpaces &= isSpace;
 
         // Ignore spaces and soft hyphens
@@ -1325,7 +1339,7 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
             ASSERT(lastWordBoundary == i);
             lastWordBoundary++;
             continue;
-        } else if (c == softHyphen && style.hyphens() != Hyphens::None) {
+        } else if (c == softHyphen && style->hyphens() != Hyphens::None) {
             ASSERT(i >= lastWordBoundary);
             currMaxWidth += widthFromCache(font, lastWordBoundary, i - lastWordBoundary, leadWidth + currMaxWidth, &fallbackFonts, &glyphOverflow, style);
             if (!firstGlyphLeftOverflow)
@@ -1337,7 +1351,7 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
         bool hasBreak = breakAll || BreakablePositions::isBreakable(lineBreakIteratorFactory, i, nextBreakable, breakNBSP, canUseLineBreakShortcut, keepAllWords, breakAnywhere);
         bool betweenWords = true;
         unsigned j = i;
-        while (c != '\n' && !isSpaceAccordingToStyle(c, style) && c != '\t' && c != zeroWidthSpace && (c != softHyphen || style.hyphens() == Hyphens::None)) {
+        while (c != '\n' && !isSpaceAccordingToStyle(c, style.get()) && c != '\t' && c != zeroWidthSpace && (c != softHyphen || style->hyphens() == Hyphens::None)) {
             char16_t previousCharacter = c;
             j++;
             if (j == length)
@@ -1349,7 +1363,7 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
                 break;
             if (breakAll) {
                 // FIXME: This code is ultra wrong.
-                // The spec says "word-break: break-all: Any typographic letter units are treated as ID(“ideographic characters”) for the purpose of line-breaking."
+                // The spec says "word-break: break-all: Any typographic letter units are treated as ID("ideographic characters") for the purpose of line-breaking."
                 // The spec describes how a "typographic letter unit" is a cluster, not a code point: https://drafts.csswg.org/css-text-3/#typographic-character-unit
                 betweenWords = false;
                 break;
@@ -1359,13 +1373,13 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
         unsigned wordLen = j - i;
         if (wordLen) {
             float currMinWidth = 0;
-            bool isSpace = (j < length) && isSpaceAccordingToStyle(c, style);
-            float w = widthFromCacheConsideringPossibleTrailingSpace(style, font, i, wordLen, leadWidth + currMaxWidth, isSpace, wordTrailingSpace, fallbackFonts, glyphOverflow);
-            if (c == softHyphen && style.hyphens() != Hyphens::None)
+            bool isSpace = (j < length) && isSpaceAccordingToStyle(c, style.get());
+            float w = widthFromCacheConsideringPossibleTrailingSpace(style.get(), font.get(), i, wordLen, leadWidth + currMaxWidth, isSpace, wordTrailingSpace, fallbackFonts, glyphOverflow);
+            if (c == softHyphen && style->hyphens() != Hyphens::None)
                 currMinWidth = hyphenWidth(*this, font);
 
             if (w > maxWordWidth) {
-                auto maxFragmentWidth = maxWordFragmentWidth(style, font, StringView(string).substring(i, wordLen), minimumPrefixLength, minimumSuffixLength, isSpace, i, leadWidth + currMaxWidth, w, wordTrailingSpace, fallbackFonts, glyphOverflow);
+                auto maxFragmentWidth = maxWordFragmentWidth(style.get(), font.get(), StringView(string).substring(i, wordLen), minimumPrefixLength, minimumSuffixLength, isSpace, i, leadWidth + currMaxWidth, w, wordTrailingSpace, fallbackFonts, glyphOverflow);
                 currMinWidth += maxFragmentWidth - w; // This, when combined with "currMinWidth += w" below, has the effect of executing "currMinWidth += maxFragmentWidth" instead.
                 maxWordWidth = std::max(maxWordWidth, maxFragmentWidth);
             }
@@ -1383,8 +1397,8 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
                 lastWordBoundary = j;
             }
 
-            bool isCollapsibleWhiteSpace = (j < length) && style.isCollapsibleWhiteSpace(c);
-            if (j < length && style.autoWrap())
+            bool isCollapsibleWhiteSpace = (j < length) && style->isCollapsibleWhiteSpace(c);
+            if (j < length && style->autoWrap())
                 m_hasBreakableChar = true;
 
             // Add in wordSpacing to our currMaxWidth, but not if this is the last word on a line or the
@@ -1409,14 +1423,14 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
         } else {
             // Nowrap can never be broken, so don't bother setting the
             // breakable character boolean. Pre can only be broken if we encounter a newline.
-            if (style.autoWrap() || isNewline)
+            if (style->autoWrap() || isNewline)
                 m_hasBreakableChar = true;
 
             if (isNewline) { // Only set if preserveNewline was true and we saw a newline.
                 if (firstLine) {
                     firstLine = false;
                     leadWidth = 0;
-                    if (!style.autoWrap())
+                    if (!style->autoWrap())
                         m_beginMinWidth = currMaxWidth;
                 }
 
@@ -1425,10 +1439,10 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
                 currMaxWidth = 0;
             } else {
                 TextRun run = RenderBlock::constructTextRun(*this, i, 1, style);
-                run.setTabSize(!style.collapseWhiteSpace(), Style::toPlatform(style.tabSize()));
+                run.setTabSize(!style->collapseWhiteSpace(), Style::toPlatform(style->tabSize()));
                 run.setXPos(leadWidth + currMaxWidth);
 
-                currMaxWidth += font.width(run, &fallbackFonts);
+                currMaxWidth += font->width(run, &fallbackFonts);
                 glyphOverflow.right = 0;
                 needsWordSpacing = isSpace && !previousCharacterIsSpace && i == length - 1;
             }
@@ -1444,10 +1458,10 @@ void RenderText::computePreferredLogicalWidths(float leadWidth, SingleThreadWeak
 
     m_maxWidth = std::max(currMaxWidth, *m_maxWidth);
 
-    if (!style.autoWrap())
+    if (!style->autoWrap())
         m_minWidth = m_maxWidth;
 
-    if (style.whiteSpaceCollapse() == WhiteSpaceCollapse::Preserve && style.textWrapMode() == TextWrapMode::NoWrap) {
+    if (style->whiteSpaceCollapse() == WhiteSpaceCollapse::Preserve && style->textWrapMode() == TextWrapMode::NoWrap) {
         if (firstLine)
             m_beginMinWidth = *m_maxWidth;
         m_endMinWidth = currMaxWidth;
@@ -1468,8 +1482,8 @@ template<typename CharacterType> static inline bool containsOnlyCollapsibleWhite
 bool RenderText::containsOnlyCollapsibleWhitespace() const
 {
     if (text().is8Bit())
-        return WebCore::containsOnlyCollapsibleWhitespace(text().span8(), style());
-    return WebCore::containsOnlyCollapsibleWhitespace(text().span16(), style());
+        return WebCore::containsOnlyCollapsibleWhitespace(text().span8(), checkedStyle());
+    return WebCore::containsOnlyCollapsibleWhitespace(text().span16(), checkedStyle());
 }
 
 // FIXME: merge this with isCSSSpace somehow
@@ -1494,14 +1508,15 @@ bool RenderText::containsOnlyCSSWhitespace(unsigned from, unsigned length) const
 
 Vector<std::pair<unsigned, unsigned>> RenderText::contentRangesBetweenOffsetsForType(DocumentMarkerType type, unsigned startOffset, unsigned endOffset) const
 {
-    if (!textNode())
+    RefPtr node = textNode();
+    if (!node)
         return { };
 
     CheckedPtr markerController = document().markersIfExists();
     if (!markerController)
         return { };
 
-    auto markers = markerController->markersFor(*textNode(), type);
+    auto markers = markerController->markersFor(*node, type);
     if (markers.isEmpty())
         return { };
 
@@ -1530,7 +1545,7 @@ void RenderText::setSelectionState(HighlightState state)
     RenderObject::setSelectionState(state);
 
     // The containing block can be null in case of an orphaned tree.
-    RenderBlock* containingBlock = this->containingBlock();
+    CheckedPtr containingBlock = this->containingBlock();
     if (containingBlock && !containingBlock->isRenderView())
         containingBlock->setSelectionState(state);
 }
@@ -1545,14 +1560,14 @@ static inline bool isInlineFlowOrEmptyText(const RenderObject& renderer)
 
 Vector<char16_t> RenderText::previousCharacter() const
 {
-    const RenderObject* previousText = this;
-    while ((previousText = previousText->previousInPreOrder())) {
-        if (!previousText->isInFlow())
+    CheckedPtr<const RenderObject> previousObject = this;
+    while ((previousObject = previousObject->previousInPreOrder())) {
+        if (!previousObject->isInFlow())
             continue;
-        if (!isInlineFlowOrEmptyText(*previousText))
+        if (!isInlineFlowOrEmptyText(*previousObject))
             break;
     }
-    auto* renderText = dynamicDowncast<RenderText>(previousText);
+    CheckedPtr renderText = dynamicDowncast<RenderText>(previousObject.get());
     Vector<char16_t> previous;
     if (!renderText)
         previous.append(' ');
@@ -1727,14 +1742,14 @@ void RenderText::setRenderedText(const String& newText)
 
     if (m_useBackslashAsYenSymbol)
         m_text = makeStringByReplacingAll(m_text, '\\', yenSign);
-    
-    const auto& style = this->style();
-    if (!style.textTransform().isNone())
+
+    CheckedRef style = this->style();
+    if (!style->textTransform().isNone())
         m_text = applyTextTransform(style, m_text, previousCharacter());
 
     // At rendering time, if certain fonts are used, these characters get swapped out with higher-quality PUA characters.
     // See RenderBlock::updateSecurityDiscCharacters().
-    switch (style.textSecurity()) {
+    switch (style->textSecurity()) {
     case TextSecurity::None:
         break;
 #if !PLATFORM(IOS_FAMILY)
@@ -1810,11 +1825,11 @@ void RenderText::secureText(char16_t maskingCharacter)
 
 static void invalidateLineLayoutPathOnContentChangeIfNeeded(RenderText& renderer, std::optional<size_t> offset, size_t oldLength)
 {
-    auto* container = LayoutIntegration::LineLayout::blockContainer(renderer);
+    CheckedPtr container = LayoutIntegration::LineLayout::blockContainer(renderer);
     if (!container)
         return;
 
-    auto* inlineLayout = container->inlineLayout();
+    CheckedPtr inlineLayout = container->inlineLayout();
     if (!inlineLayout)
         return;
 
@@ -1844,8 +1859,10 @@ void RenderText::setTextInternal(const String& text, bool force)
     setNeedsLayoutAndPreferredWidthsUpdate();
     m_knownToHaveNoOverflowAndNoFallbackFonts = false;
 
-    if (AXObjectCache* cache = document().existingAXObjectCache())
-        cache->deferTextChangedIfNeeded(textNode());
+    if (Ref doc = document(); CheckedPtr cache = doc->existingAXObjectCache()) {
+        if (RefPtr node = textNode())
+            cache->deferTextChangedIfNeeded(node.get());
+    }
 }
 
 void RenderText::setText(const String& newContent, bool force)
@@ -1874,7 +1891,7 @@ String RenderText::textWithoutConvertingBackslashToYenSymbol() const
     if (style().textTransform().isNone())
         return originalText();
 
-    return applyTextTransform(style(), originalText(), previousCharacter());
+    return applyTextTransform(checkedStyle(), originalText(), previousCharacter());
 }
 
 float RenderText::width(unsigned from, unsigned len, float xPos, bool firstLine, SingleThreadWeakHashSet<const Font>* fallbackFonts, GlyphOverflow* glyphOverflow) const
@@ -1885,8 +1902,8 @@ float RenderText::width(unsigned from, unsigned len, float xPos, bool firstLine,
     if (from + len > text().length())
         len = text().length() - from;
 
-    const RenderStyle& lineStyle = firstLine ? firstLineStyle() : style();
-    return width(from, len, lineStyle.fontCascade(), xPos, fallbackFonts, glyphOverflow);
+    const CheckedRef lineStyle = firstLine ? firstLineStyle() : style();
+    return width(from, len, lineStyle->checkedFontCascade(), xPos, fallbackFonts, glyphOverflow);
 }
 
 float RenderText::width(unsigned from, unsigned length, const FontCascade& fontCascade, float xPos, SingleThreadWeakHashSet<const Font>* fallbackFonts, GlyphOverflow* glyphOverflow) const
@@ -1895,7 +1912,7 @@ float RenderText::width(unsigned from, unsigned length, const FontCascade& fontC
     if (!text().length() || !length)
         return 0.f;
 
-    auto& style = this->style();
+    CheckedRef style = this->style();
     if (auto width = combineTextWidth(*this, fontCascade, style))
         return *width;
 
@@ -1903,8 +1920,8 @@ float RenderText::width(unsigned from, unsigned length, const FontCascade& fontC
         return fontCascade.widthOfSpaceString();
 
     float width = 0.f;
-    if (&fontCascade == &style.fontCascade()) {
-        if (!style.preserveNewline() && !from && length == text().length() && (!glyphOverflow || !glyphOverflow->computeBounds)) {
+    if (&fontCascade == &style->fontCascade()) {
+        if (!style->preserveNewline() && !from && length == text().length() && (!glyphOverflow || !glyphOverflow->computeBounds)) {
             if (fallbackFonts) {
                 ASSERT(glyphOverflow);
                 if (needsPreferredLogicalWidthsUpdate() || !m_knownToHaveNoOverflowAndNoFallbackFonts) {
@@ -1924,7 +1941,7 @@ float RenderText::width(unsigned from, unsigned length, const FontCascade& fontC
     } else {
         TextRun run = RenderBlock::constructTextRun(*this, from, length, style);
         run.setCharacterScanForCodePath(!canUseSimpleFontCodePath());
-        run.setTabSize(!style.collapseWhiteSpace(), Style::toPlatform(style.tabSize()));
+        run.setTabSize(!style->collapseWhiteSpace(), Style::toPlatform(style->tabSize()));
         run.setXPos(xPos);
 
         width = fontCascade.width(run, fallbackFonts, glyphOverflow);
@@ -1951,7 +1968,7 @@ auto RenderText::localRectsForRepaint(RepaintOutlineBounds) const -> RepaintRect
     LayoutRect overflowRect = linesBoundingBox();
     // FIXME: layoutDelta needs to be applied in parts before/after transforms and
     // repaint containers. https://bugs.webkit.org/show_bug.cgi?id=23308
-    overflowRect.move(view().frameView().layoutContext().layoutDelta());
+    overflowRect.move(view().frameView().checkedLayoutContext()->layoutDelta());
 
     return RepaintRects { overflowRect };
 }
