@@ -30,3 +30,17 @@ namespace WebCore {
 enum class RouterSourceEnum : uint8_t { Cache, FetchEvent, Network };
 
 } // namespace WebCore
+
+
+namespace WTF {
+
+template<> struct EnumTraitsForPersistence<WebCore::RouterSourceEnum> {
+    using values = EnumValues<
+        WebCore::RouterSourceEnum,
+        WebCore::RouterSourceEnum::Cache,
+        WebCore::RouterSourceEnum::FetchEvent,
+        WebCore::RouterSourceEnum::Network
+    >;
+};
+
+}
