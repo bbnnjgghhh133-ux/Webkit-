@@ -274,6 +274,7 @@ void WebPageProxy::beginSafeBrowsingCheck(const URL& url, API::Navigation& navig
     size_t redirectChainIndex = navigation.redirectChainIndex(url);
 
     navigation.setSafeBrowsingCheckOngoing(redirectChainIndex, true);
+    m_isSafeBrowsingCheckInProgress = true;
 
     auto completionHandler = makeBlockPtr([weakThis = WeakPtr { *this }, navigation = Ref { navigation }, forMainFrameNavigation, url = url.isolatedCopy(), redirectChainIndex] (SSBLookupResult *result, NSError *error) mutable {
         RunLoop::mainSingleton().dispatch([weakThis = WTFMove(weakThis), navigation = WTFMove(navigation), result = retainPtr(result), error = retainPtr(error), forMainFrameNavigation, url = WTFMove(url).isolatedCopy(), redirectChainIndex] {
@@ -301,6 +302,38 @@ void WebPageProxy::beginSafeBrowsingCheck(const URL& url, API::Navigation& navig
         [context lookUpURL:url.createNSURL().get() completionHandler:completionHandler.get()];
 #endif
 }
+
+#if HAVE(SAFE_BROWSING)
+void WebPageProxy::deferModalUntilSafeBrowsingCompletes(CompletionHandler<void(bool)>&& handler)
+{
+    ASSERT(isMainRunLoop());
+    ASSERT(handler);
+
+    if (!protectedPreferences()->delayModalsUntilSafeBrowsingResultEnabled() || !m_isSafeBrowsingCheckInProgress) {
+        handler(true);
+        return;
+    }
+
+    // Queue the handler to be called when Safe Browsing completes
+    m_deferredModalHandlers.append(WTFMove(handler));
+}
+
+void WebPageProxy::completeSafeBrowsingCheckForModals(bool userProceeded)
+{
+    ASSERT(isMainRunLoop());
+
+    auto& handlers = m_deferredModalHandlers;
+    if (handlers.isEmpty())
+        return;
+
+    // Call all queued handlers with the result
+    // Sequential execution maintains ordering
+    for (auto& handler : std::exchange(handlers, { }))
+        handler(userProceeded);
+
+    m_isSafeBrowsingCheckInProgress = false;
+}
+#endif
 
 #if ENABLE(CONTENT_FILTERING)
 void WebPageProxy::contentFilterDidBlockLoadForFrame(const WebCore::ContentFilterUnblockHandler& unblockHandler, FrameIdentifier frameID)
