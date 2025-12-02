@@ -183,7 +183,7 @@ public:
     void setInlineWrapperForDisplayContents(RenderInline*);
 
     template <typename MeasureTextCallback>
-    static float measureTextConsideringPossibleTrailingSpace(bool currentCharacterIsSpace, unsigned startIndex, unsigned wordLength, WordTrailingSpace&, SingleThreadWeakHashSet<const Font>& fallbackFonts, MeasureTextCallback&&);
+    static float measureTextConsideringPossibleTrailingSpace(bool currentCharacterIsSpace, unsigned startIndex, unsigned wordLength, WordTrailingSpace&, SingleThreadWeakHashSet<const Font>& fallbackFonts, NOESCAPE MeasureTextCallback&&);
 
     void resetMinMaxWidth();
 
@@ -287,62 +287,62 @@ inline const RenderStyle& RenderText::style() const
 
 inline const RenderStyle& RenderText::firstLineStyle() const
 {
-    return parent()->firstLineStyle();
+    return CheckedPtr { parent() }->firstLineStyle();
 }
 
 inline const RenderStyle* RenderText::getCachedPseudoStyle(const Style::PseudoElementIdentifier& pseudoElementIdentifier, const RenderStyle* parentStyle) const
 {
     // Pseudostyle is associated with an element, so ascend the tree until we find a non-anonymous ancestor.
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->getCachedPseudoStyle(pseudoElementIdentifier, parentStyle);
     return nullptr;
 }
 
 inline Color RenderText::selectionBackgroundColor() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->selectionBackgroundColor();
     return Color();
 }
 
 inline Color RenderText::selectionForegroundColor() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->selectionForegroundColor();
     return Color();
 }
 
 inline Color RenderText::selectionEmphasisMarkColor() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->selectionEmphasisMarkColor();
     return Color();
 }
 
 inline std::unique_ptr<RenderStyle> RenderText::selectionPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->selectionPseudoStyle();
     return nullptr;
 }
 
 inline const RenderStyle* RenderText::spellingErrorPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->spellingErrorPseudoStyle();
     return nullptr;
 }
 
 inline const RenderStyle* RenderText::grammarErrorPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->grammarErrorPseudoStyle();
     return nullptr;
 }
 
 inline const RenderStyle* RenderText::targetTextPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->targetTextPseudoStyle();
     return nullptr;
 }
