@@ -32,10 +32,12 @@
 #include "ContainerNodeInlines.h"
 #include "Document.h"
 #include "DocumentClasses.h"
+#include "DocumentPage.h"
 #include "ElementChildIteratorInlines.h"
 #include "Event.h"
 #include "EventNames.h"
 #include "EventTargetInlines.h"
+#include "FrameDestructionObserverInlines.h"
 #include "HTMLElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
@@ -466,7 +468,6 @@ static inline bool isSVGLayerAwareElement(const SVGElement& element)
 
     switch (element.elementName()) {
     case SVG::a:
-    case SVG::altGlyph:
     case SVG::circle:
     case SVG::clipPath:
     case SVG::defs:
@@ -514,7 +515,6 @@ bool SVGElement::childShouldCreateRenderer(const Node& child) const
         return false;
 
     switch (svgChild->elementName()) {
-    case ElementNames::SVG::altGlyph:
     case ElementNames::SVG::textPath:
     case ElementNames::SVG::tref:
     case ElementNames::SVG::tspan:
