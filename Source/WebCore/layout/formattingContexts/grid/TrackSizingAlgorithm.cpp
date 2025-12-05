@@ -26,9 +26,13 @@
 #include "config.h"
 #include "TrackSizingAlgorithm.h"
 
+#include "LayoutIntegrationUtils.h"
 #include "NotImplemented.h"
+#include "PlacedGridItem.h"
 #include "TrackSizingFunctions.h"
+#include <wtf/Range.h>
 #include <wtf/Vector.h>
+#include <wtf/ZippedRange.h>
 
 namespace WebCore {
 namespace Layout {
@@ -39,17 +43,133 @@ struct UnsizedTrack {
     const TrackSizingFunctions trackSizingFunction;
 };
 
-// https://drafts.csswg.org/css-grid-1/#algo-track-sizing
-TrackSizes TrackSizingAlgorithm::sizeTracks(const PlacedGridItems&, const TrackSizingFunctionsList& trackSizingFunctions)
+using GridItemIndexes = Vector<size_t>;
+static GridItemIndexes singleSpanningItemsWithinTrack(size_t trackIndex, const PlacedGridItemSpanList& gridItemSpanList)
 {
+    GridItemIndexes nonSpanningItems;
+    for (auto [gridItemIndex, gridItemSpan ] : WTF::indexedRange(gridItemSpanList)) {
+        if (gridItemSpan.distance() == 1 && gridItemSpan.begin() == trackIndex)
+            nonSpanningItems.append(gridItemIndex);
+    }
+    return nonSpanningItems;
+}
+
+using TrackIndexes = Vector<size_t>;
+static TrackIndexes tracksWithIntrinsicSizingFunction(const UnsizedTracks& unsizedTracks)
+{
+    TrackIndexes trackList;
+    for (auto [trackIndex, track] : WTF::indexedRange(unsizedTracks)) {
+        auto& minimumTrackSizingFunction = track.trackSizingFunction.min;
+        auto& maximumTrackSizingFunction = track.trackSizingFunction.max;
+        if (minimumTrackSizingFunction.isFlex() || maximumTrackSizingFunction.isFlex())
+            continue;
+
+        if (minimumTrackSizingFunction.isContentSized() || maximumTrackSizingFunction.isContentSized())
+            trackList.append(trackIndex);
+    }
+    return trackList;
+}
+
+// https://drafts.csswg.org/css-grid-1/#algo-content
+static void resolveIntrinsicTrackSizes(UnsizedTracks& unsizedTracks, const PlacedGridItems& gridItems, const PlacedGridItemSpanList& gridItemSpanList,
+    const IntegrationUtils& integrationUtils)
+{
+    // 1. Shim baseline-aligned items so their intrinsic size contributions reflect their
+    // baseline alignment.
+    auto shimBaselineAligedItems = [] {
+        notImplemented();
+    };
+    UNUSED_VARIABLE(shimBaselineAligedItems);
+
+    // 2. Size tracks to fit non-spanning items.
+    // For each track with an intrinsic track sizing function and not a flexible sizing function, consider the items in it with a span of 1:
+    for (auto trackIndex : tracksWithIntrinsicSizingFunction(unsizedTracks)) {
+        auto& track = unsizedTracks[trackIndex];
+        auto singleSpanningItems = singleSpanningItemsWithinTrack(trackIndex, gridItemSpanList);
+
+        auto& minimumTrackSizingFunction = track.trackSizingFunction.min;
+        track.baseSize = WTF::switchOn(minimumTrackSizingFunction,
+            [&](const CSS::Keyword::MinContent&) {
+                // If the track has a min-content min track sizing function, set its base size
+                // to the maximum of the items’ min-content contributions, floored at zero.
+                auto minContentContributions = singleSpanningItems.map([&](size_t gridItemIndex) {
+                    return integrationUtils.preferredMinWidth(gridItems[gridItemIndex].layoutBox());
+                });
+                auto maxMinContentContribution = std::ranges::max(minContentContributions);
+                return std::max({ }, maxMinContentContribution);
+            },
+            [&](const CSS::Keyword::MaxContent&) -> LayoutUnit {
+                ASSERT_NOT_IMPLEMENTED_YET();
+                return { };
+            },
+            [&](const CSS::Keyword::Auto&) -> LayoutUnit {
+                ASSERT_NOT_IMPLEMENTED_YET();
+                return { };
+            },
+            [&](const auto&) -> LayoutUnit {
+                ASSERT_NOT_REACHED();
+                return { };
+            }
+        );
+
+        auto& maximumTrackSizingFunction = track.trackSizingFunction.max;
+        track.growthLimit = WTF::switchOn(maximumTrackSizingFunction,
+            [&](const CSS::Keyword::MinContent&) -> LayoutUnit {
+                // If the track has a min-content max track sizing function, set its growth
+                // limit to the maximum of the items’ min-content contributions.
+                auto minContentContributions = singleSpanningItems.map([&](size_t gridItemIndex) {
+                    return integrationUtils.preferredMinWidth(gridItems[gridItemIndex].layoutBox());
+                });
+
+                return std::ranges::max(minContentContributions);
+            },
+            [&](const CSS::Keyword::MaxContent&) -> LayoutUnit {
+                ASSERT_NOT_IMPLEMENTED_YET();
+                return { };
+            },
+            [&](const CSS::Keyword::Auto&) -> LayoutUnit {
+                ASSERT_NOT_IMPLEMENTED_YET();
+                return { };
+            },
+            [&](const auto&) -> LayoutUnit {
+                ASSERT_NOT_REACHED();
+                return { };
+            }
+        );
+    }
+
+    // 3. Increase sizes to accommodate spanning items crossing content-sized tracks:
+    // Next, consider the items with a span of 2 that do not span a track with a flexible
+    // sizing function.
+    auto increaseSizesToAccommodateSpanningItemsCrosszingContentSizedTracks = [] {
+        notImplemented();
+    };
+    UNUSED_VARIABLE(increaseSizesToAccommodateSpanningItemsCrosszingContentSizedTracks);
+
+    // 4. Increase sizes to accommodate spanning items crossing flexible tracks:
+    auto increaseSizesToAccommodateSpanningItemsCrossingFlexibleTracks = [] {
+        notImplemented();
+    };
+    UNUSED_VARIABLE(increaseSizesToAccommodateSpanningItemsCrossingFlexibleTracks);
+
+    // 5. If any track still has an infinite growth limit, set its growth limit to its base size.
+    auto setInfiniteGrowthLimitsToBaseSize = [] {
+        notImplemented();
+    };
+    UNUSED_VARIABLE(setInfiniteGrowthLimitsToBaseSize);
+}
+
+
+// https://drafts.csswg.org/css-grid-1/#algo-track-sizing
+TrackSizes TrackSizingAlgorithm::sizeTracks(const PlacedGridItems& gridItems, const PlacedGridItemSpanList& gridItemSpanList, const TrackSizingFunctionsList& trackSizingFunctions, const IntegrationUtils& integrationUtils)
+{
+    ASSERT(gridItems.size() == gridItemSpanList.size());
+
     // 1. Initialize Track Sizes
     auto unsizedTracks = initializeTrackSizes(trackSizingFunctions);
 
     // 2. Resolve Intrinsic Track Sizes
-    auto resolveIntrinsicTrackSizes = [] {
-        notImplemented();
-    };
-    UNUSED_VARIABLE(resolveIntrinsicTrackSizes);
+    resolveIntrinsicTrackSizes(unsizedTracks, gridItems, gridItemSpanList, integrationUtils);
 
     // 3. Maximize Tracks
     auto maximizeTracks = [] {
