@@ -122,6 +122,24 @@ static std::optional<GridAvoidanceReason> hasValidColumnEnd(const Style::GridPos
     );
 }
 
+static std::optional<GridAvoidanceReason> hasValidColumnEnd(const CSS::Keyword::Auto&,  const Style::GridPosition columnEnd)
+{
+    return WTF::switchOn(columnEnd,
+        [](const CSS::Keyword::Auto&) -> std::optional<GridAvoidanceReason> {
+            return { };
+        },
+        [](const Style::GridPositionExplicit&) -> std::optional<GridAvoidanceReason> {
+            return GridAvoidanceReason::GridItemHasUnsupportedColumnPlacement;
+        },
+        [](const Style::GridPositionSpan&) -> std::optional<GridAvoidanceReason> {
+            return GridAvoidanceReason::GridItemHasUnsupportedColumnPlacement;
+        },
+        [](const CustomIdentifier&) -> std::optional<GridAvoidanceReason> {
+            return GridAvoidanceReason::GridItemHasUnsupportedColumnPlacement;
+        }
+    );
+}
+
 static std::optional<GridAvoidanceReason> hasValidRowEnd(const Style::GridPositionExplicit&, const Style::GridPosition rowEnd, size_t linesFromGridTemplateRowsCount)
 {
     return WTF::switchOn(rowEnd,
@@ -283,6 +301,8 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
 
     auto linesFromGridTemplateColumnsCount = gridTemplateColumns.sizes.size() + 1;
     auto linesFromGridTemplateRowsCount = gridTemplateRows.sizes.size() + 1;
+
+    Vector<size_t> explicitlyPlacedItemsInRowCount;
     for (CheckedRef gridItem : childrenOfType<RenderBox>(renderGrid)) {
         if (!gridItem->isRenderBlockFlow())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridHasUnsupportedRenderer, reasons, reasonCollectionMode);
@@ -338,8 +358,8 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
 
         auto& columnStart = gridItemStyle->gridItemColumnStart();
         auto columnPositioningAvoidanceReason = WTF::switchOn(columnStart,
-            [&](const CSS::Keyword::Auto&) -> std::optional<GridAvoidanceReason> {
-                return GridAvoidanceReason::GridItemHasUnsupportedColumnPlacement;
+            [&](const CSS::Keyword::Auto& autoPosition) -> std::optional<GridAvoidanceReason> {
+                return hasValidColumnEnd(autoPosition, gridItemStyle->gridItemColumnEnd());
             },
             [&](const Style::GridPositionExplicit& explicitPosition) -> std::optional<GridAvoidanceReason> {
                 if (!columnStart.namedGridLine().isEmpty() || columnStart.explicitPosition() < 0 || columnStart.explicitPosition() > static_cast<int>(linesFromGridTemplateColumnsCount))
@@ -365,9 +385,19 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
                 return GridAvoidanceReason::GridItemHasUnsupportedRowPlacement;
             },
             [&](const Style::GridPositionExplicit& explicitPosition) -> std::optional<GridAvoidanceReason> {
-                if (!rowStart.namedGridLine().isEmpty() || rowStart.explicitPosition() < 0 || rowStart.explicitPosition() > static_cast<int>(linesFromGridTemplateRowsCount))
+                auto rowStartLineNumber = explicitPosition.position.value;
+                if (!rowStart.namedGridLine().isEmpty() || rowStartLineNumber < 0 || rowStartLineNumber > static_cast<int>(linesFromGridTemplateRowsCount))
                     return GridAvoidanceReason::GridItemHasUnsupportedRowPlacement;
-                return hasValidRowEnd(explicitPosition, gridItemStyle->gridItemRowEnd(), linesFromGridTemplateRowsCount);
+
+                auto rowEnd = gridItemStyle->gridItemRowEnd();
+                if (auto avoidanceReason = hasValidRowEnd(explicitPosition, rowEnd, linesFromGridTemplateRowsCount))
+                    return avoidanceReason;
+
+                ASSERT(rowEnd.isExplicit());
+                explicitlyPlacedItemsInRowCount.resize(rowStartLineNumber + 1);
+                ++explicitlyPlacedItemsInRowCount[rowStartLineNumber];
+                return { };
+
             },
             [&](const Style::GridPositionSpan&) -> std::optional<GridAvoidanceReason> {
                 return GridAvoidanceReason::GridItemHasUnsupportedRowPlacement;
@@ -381,6 +411,18 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
             ASSERT(rowPositioningAvoidanceReason == GridAvoidanceReason::GridItemHasUnsupportedRowPlacement);
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedRowPlacement, reasons, reasonCollectionMode);
         }
+
+        // If there are too many items in a given row compared to the total number of columns in the
+        // explicit grid, then we may need to add additional columns to the implicit grid to place
+        // them properly. We can be more fine grained than what we are doing now, but this is
+        // a good start as we allow more complex placements.
+        auto ineligibleRowIndex = explicitlyPlacedItemsInRowCount.findIf([&](size_t itemsInRowCount) {
+            return itemsInRowCount >= linesFromGridTemplateColumnsCount;
+        });
+        if (ineligibleRowIndex != notFound)
+            ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedRowPlacement, reasons, reasonCollectionMode);
+
+        ASSERT(renderGridStyle->gridAutoFlow().isRow(), "The above assumes row auto flow. If we start supporting column then it needs to be reworked.");
 
         if (gridItemStyle->writingMode().isVertical())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasVerticalWritingMode, reasons, reasonCollectionMode);
