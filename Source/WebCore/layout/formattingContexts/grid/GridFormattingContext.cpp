@@ -144,7 +144,10 @@ PlacedGridItems GridFormattingContext::constructPlacedGridItems(const GridAreas&
         auto usedJustifySelf = [&] {
             if (auto gridItemJustifySelf = gridItemStyle->justifySelf(); !gridItemJustifySelf.isAuto())
                 return gridItemJustifySelf.resolve();
-            return root().style().justifyItems().resolve();
+            auto resolvedJustifySelf = root().style().justifyItems().resolve();
+            if (resolvedJustifySelf == ItemPosition::Legacy)
+                return StyleSelfAlignmentData { ItemPosition::Normal };
+            return resolvedJustifySelf;
         };
 
         auto usedAlignSelf = [&] {
