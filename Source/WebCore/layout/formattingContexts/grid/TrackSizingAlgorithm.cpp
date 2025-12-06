@@ -27,11 +27,27 @@
 #include "TrackSizingAlgorithm.h"
 
 #include "NotImplemented.h"
+#include "StyleGridTrackBreadth.h"
 #include "TrackSizingFunctions.h"
 #include <wtf/Vector.h>
 
 namespace WebCore {
 namespace Layout {
+
+struct FlexTrack {
+    size_t trackIndex;
+    Style::GridTrackBreadth::Flex flexFactor;
+    LayoutUnit baseSize;
+    LayoutUnit growthLimit;
+
+    constexpr FlexTrack(size_t index, Style::GridTrackBreadth::Flex factor, LayoutUnit base, LayoutUnit growth)
+        : trackIndex(index)
+        , flexFactor(factor)
+        , baseSize(base)
+        , growthLimit(growth)
+    {
+    }
+};
 
 struct UnsizedTrack {
     LayoutUnit baseSize;
@@ -44,6 +60,14 @@ TrackSizes TrackSizingAlgorithm::sizeTracks(const PlacedGridItems&, const TrackS
 {
     // 1. Initialize Track Sizes
     auto unsizedTracks = initializeTrackSizes(trackSizingFunctions);
+
+    // Collect flex track information for future steps
+    auto flexTracks = collectFlexTracks(unsizedTracks);
+    bool hasFlexTracksToProcess = hasFlexTracks(unsizedTracks);
+    double totalFlex = totalFlexFactor(flexTracks);
+
+    UNUSED_VARIABLE(hasFlexTracksToProcess);
+    UNUSED_VARIABLE(totalFlex);
 
     // 2. Resolve Intrinsic Track Sizes
     auto resolveIntrinsicTrackSizes = [] {
@@ -131,6 +155,39 @@ UnsizedTracks TrackSizingAlgorithm::initializeTrackSizes(const TrackSizingFuncti
 
         return { baseSize(), growthLimit(), trackSizingFunctions };
     });
+}
+
+// MARK: - Flex Track Infrastructure
+
+FlexTracks TrackSizingAlgorithm::collectFlexTracks(const UnsizedTracks& unsizedTracks)
+{
+    FlexTracks flexTracks;
+
+    for (auto [trackIndex, track] : indexedRange(unsizedTracks)) {
+        const auto& maxTrackSizingFunction = track.trackSizingFunction.max;
+
+        if (maxTrackSizingFunction.isFlex()) {
+            auto flexFactor = maxTrackSizingFunction.flex();
+            flexTracks.append(FlexTrack(trackIndex, flexFactor, track.baseSize, track.growthLimit));
+        }
+    }
+
+    return flexTracks;
+}
+
+bool TrackSizingAlgorithm::hasFlexTracks(const UnsizedTracks& unsizedTracks)
+{
+    return std::ranges::any_of(unsizedTracks, [](auto& track) {
+        return track.trackSizingFunction.max.isFlex();
+    });
+}
+
+double TrackSizingAlgorithm::totalFlexFactor(const FlexTracks& flexTracks)
+{
+    double total = 0.0;
+    for (const auto& track : flexTracks)
+        total += track.flexFactor.value;
+    return total;
 }
 
 } // namespace Layout

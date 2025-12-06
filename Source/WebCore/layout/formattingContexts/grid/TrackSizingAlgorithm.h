@@ -39,6 +39,11 @@ public:
 private:
 
     static UnsizedTracks initializeTrackSizes(const TrackSizingFunctionsList&);
+
+    // Flex track infrastructure
+    static FlexTracks collectFlexTracks(const UnsizedTracks&);
+    static bool hasFlexTracks(const UnsizedTracks&);
+    static double totalFlexFactor(const FlexTracks&);
 };
 
 } // namespace WebCore
