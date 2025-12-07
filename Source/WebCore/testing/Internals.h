@@ -339,6 +339,7 @@ public:
     uint64_t identifierForTimeline(AnimationTimeline&) const;
     ScrollingNodeID scrollingNodeIDForTimeline(AnimationTimeline&) const;
     unsigned numberOfAnimationTimelineInvalidations() const;
+    unsigned numberOfAnimationStyleUpdates(const WebAnimation&) const;
     double timeToNextAnimationTick(WebAnimation&) const;
 
     // For animations testing, we need a way to get at pseudo elements.
