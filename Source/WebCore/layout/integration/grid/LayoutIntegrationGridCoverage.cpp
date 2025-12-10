@@ -67,7 +67,7 @@ enum class GridAvoidanceReason : uint64_t {
     GridHasContainsSize                         = 1LLU << 19,
     GridHasUnsupportedGridTemplateColumns       = 1LLU << 20,
     GridHasUnsupportedGridTemplateRows          = 1LLU << 21,
-    GridItemHasNonFixedWidth                    = 1LLU << 22,
+    GridItemHasUnsupportedWidthValue            = 1LLU << 22,
     GridItemHasNonFixedHeight                   = 1LLU << 23,
     GridItemHasNonInitialMaxWidth               = 1LLU << 24,
     GridItemHasNonZeroMinHeight                 = 1LLU << 25,
@@ -85,6 +85,7 @@ enum class GridAvoidanceReason : uint64_t {
     GridItemHasUnsupportedRowPlacement          = 1LLU << 37,
     NotAGrid                                    = 1LLU << 38,
     GridFormattingContextIntegrationDisabled    = 1LLU << 39,
+    GridItemHasUnsupportedSizing                = 1LLU << 40,
 };
 
 #ifndef NDEBUG
@@ -290,8 +291,36 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
 
         CheckedRef gridItemStyle = gridItem->style();
 
-        if (!gridItemStyle->width().isFixed())
-            ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasNonFixedWidth, reasons, reasonCollectionMode);
+        auto usedJustifySelf = [&]  {
+            if (auto gridItemJustifySelf = gridItemStyle->justifySelf(); !gridItemJustifySelf.isAuto())
+                return gridItemJustifySelf.resolve();
+            auto resolvedJustifySelf = renderGridStyle->justifyItems().resolve();
+            if (resolvedJustifySelf.position() == ItemPosition::Legacy)
+                return StyleSelfAlignmentData { ItemPosition::Normal };
+            return resolvedJustifySelf;
+        }();
+
+        if ((usedJustifySelf.position() != ItemPosition::Start && usedJustifySelf.position() != ItemPosition::Normal)
+            && usedJustifySelf.overflow() != OverflowAlignment::Default && usedJustifySelf.positionType() != ItemPositionType::NonLegacy)
+            ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedInlineAxisAlignment, reasons, reasonCollectionMode);
+
+        auto gridItemUnsupportedWidthReason = WTF::switchOn(gridItemStyle->width(),
+            [&](const CSS::Keyword::Auto&) -> std::optional<GridAvoidanceReason> {
+                if (usedJustifySelf.position() != ItemPosition::Normal || gridItem->element()->isReplaced() || gridItemStyle->hasAspectRatio())
+                    return GridAvoidanceReason::GridItemHasUnsupportedSizing;
+                return { };
+            },
+            [](const Style::PreferredSize::Fixed&) -> std::optional<GridAvoidanceReason> {
+                return { };
+            },
+            [](const auto&) -> std::optional<GridAvoidanceReason> {
+                return GridAvoidanceReason::GridItemHasUnsupportedWidthValue;
+            }
+        );
+        if (gridItemUnsupportedWidthReason == GridAvoidanceReason::GridItemHasUnsupportedWidthValue)
+            ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedWidthValue, reasons, reasonCollectionMode);
+        if (gridItemUnsupportedWidthReason == GridAvoidanceReason::GridItemHasUnsupportedSizing)
+            ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedSizing, reasons, reasonCollectionMode);
 
         if (!gridItemStyle->height().isFixed())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasNonFixedHeight, reasons, reasonCollectionMode);
@@ -326,11 +355,6 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
         };
         if (gridItemHasMargins())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasMargin, reasons, reasonCollectionMode);
-
-        auto justifySelf = gridItemStyle->justifySelf().resolve();
-        if (justifySelf.position() != ItemPosition::Start && justifySelf.overflow() != OverflowAlignment::Default
-            && justifySelf.positionType() != ItemPositionType::NonLegacy)
-            ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedInlineAxisAlignment, reasons, reasonCollectionMode);
 
         auto alignSelf = gridItemStyle->alignSelf().resolve();
         if (alignSelf.position() != ItemPosition::Start && alignSelf.overflow() != OverflowAlignment::Default
@@ -502,8 +526,8 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
     case GridAvoidanceReason::GridHasUnsupportedGridTemplateRows:
         stream << "grid has unsupported grid-template-rows";
         break;
-    case GridAvoidanceReason::GridItemHasNonFixedWidth:
-        stream << "grid item has non-fixed width";
+    case GridAvoidanceReason::GridItemHasUnsupportedWidthValue:
+        stream << "grid item has unsupported width value";
         break;
     case GridAvoidanceReason::GridItemHasNonFixedHeight:
         stream << "grid item has non-fixed height";
