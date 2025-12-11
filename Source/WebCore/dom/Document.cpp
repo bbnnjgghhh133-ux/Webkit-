@@ -3058,7 +3058,8 @@ bool Document::updateStyleIfNeededIgnoringPendingStylesheets()
     if (m_hasNodesWithMissingStyle)
         scheduleFullStyleRebuild();
 
-    updateRelevancyOfContentVisibilityElements();
+    if (updateRelevancyOfContentVisibilityElements() == DidUpdateAnyContentRelevancy::Yes)
+        updateLayoutIgnorePendingStylesheets();
 
     bool result = updateStyleIfNeeded();
 
@@ -3098,7 +3099,10 @@ auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Elemen
             if (m_hasNodesWithMissingStyle)
                 scheduleFullStyleRebuild();
         }
-        updateRelevancyOfContentVisibilityElements();
+        if (updateRelevancyOfContentVisibilityElements() == DidUpdateAnyContentRelevancy::Yes) {
+            m_ignorePendingStylesheets = oldIgnore;
+            return updateLayout(layoutOptions, context);
+        }
     }
 
     ASSERT(isMainThread());
@@ -3273,7 +3277,7 @@ bool Document::updateLayoutIfDimensionsOutOfDate(Element& element, OptionSet<Dim
         }
     }
 
-    updateRelevancyOfContentVisibilityElements();
+    const bool didUpdateContentRelevancy = updateRelevancyOfContentVisibilityElements() == DidUpdateAnyContentRelevancy::Yes;
 
     updateStyleIfNeeded();
 
@@ -3386,7 +3390,7 @@ bool Document::updateLayoutIfDimensionsOutOfDate(Element& element, OptionSet<Dim
     StackStats::LayoutCheckPoint layoutCheckPoint;
 
     // Only do a layout if changes have occurred that make it necessary.
-    if (requireFullLayout)
+    if (requireFullLayout || didUpdateContentRelevancy)
         updateLayout(layoutOptions, &element);
 
     return requireFullLayout;
@@ -11937,13 +11941,13 @@ bool Document::isObservingContentVisibilityTargets() const
     return m_contentVisibilityDocumentState && m_contentVisibilityDocumentState->hasObservationTargets();
 }
 
-void Document::updateRelevancyOfContentVisibilityElements()
+auto Document::updateRelevancyOfContentVisibilityElements() -> DidUpdateAnyContentRelevancy
 {
     if (m_contentRelevancyUpdate.isEmpty() || !isObservingContentVisibilityTargets())
-        return;
-    if (m_contentVisibilityDocumentState->updateRelevancyOfContentVisibilityElements(m_contentRelevancyUpdate) == DidUpdateAnyContentRelevancy::Yes)
-        updateLayoutIgnorePendingStylesheets();
+        return DidUpdateAnyContentRelevancy::No;
+    const auto result = m_contentVisibilityDocumentState->updateRelevancyOfContentVisibilityElements(m_contentRelevancyUpdate);
     m_contentRelevancyUpdate = { };
+    return result;
 }
 
 void Document::scheduleContentRelevancyUpdate(ContentRelevancy contentRelevancy)
