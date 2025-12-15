@@ -32,6 +32,8 @@ WI.SearchResultTreeElement = class SearchResultTreeElement extends WI.GeneralTre
         var title = WI.SearchResultTreeElement.truncateAndHighlightTitle(representedObject.title, representedObject.searchTerm, representedObject.textRange);
         const subtitle = null;
         super(representedObject.className, title, subtitle, representedObject);
+
+        this._modifiedTitle = null;
     }
 
     // Static
@@ -50,25 +52,29 @@ WI.SearchResultTreeElement = class SearchResultTreeElement extends WI.GeneralTre
 
         // Show some characters before the matching text (if there are enough) for context. TreeOutline takes care of the truncating
         // at the end of the string.
-        var modifiedTitle = null;
+        let trimStartIndex = 0;
+        let trimEndIndex = searchTermIndex + searchTermLength + charactersToShowAfterSearchMatch;
+        let prefix = "";
+        let suffix = trimEndIndex < title.length ? ellipsis : "";
+
         if (searchTermIndex > charactersToShowBeforeSearchMatch) {
-            modifiedTitle = ellipsis + title.substring(searchTermIndex - charactersToShowBeforeSearchMatch);
+            trimStartIndex = searchTermIndex - charactersToShowBeforeSearchMatch;
             searchTermIndex = charactersToShowBeforeSearchMatch + 1;
-        } else
-            modifiedTitle = title;
+            prefix = ellipsis;
+        }
 
-        modifiedTitle = modifiedTitle.truncateEnd(searchTermIndex + searchTermLength + charactersToShowAfterSearchMatch);
+        this._modifiedTitle = prefix + title.substring(trimStartIndex, trimEndIndex) + suffix;
 
-        var highlightedTitle = document.createDocumentFragment();
+        let highlightedTitle = document.createDocumentFragment();
 
-        highlightedTitle.append(modifiedTitle.substring(0, searchTermIndex));
+        highlightedTitle.append(this._modifiedTitle.substring(0, searchTermIndex));
 
-        var highlightSpan = document.createElement("span");
+        let highlightSpan = document.createElement("span");
         highlightSpan.className = "highlighted";
-        highlightSpan.append(modifiedTitle.substring(searchTermIndex, searchTermIndex + searchTermLength));
+        highlightSpan.append(this._modifiedTitle.substring(searchTermIndex, searchTermIndex + searchTermLength));
         highlightedTitle.appendChild(highlightSpan);
 
-        highlightedTitle.append(modifiedTitle.substring(searchTermIndex + searchTermLength));
+        highlightedTitle.append(this._modifiedTitle.substring(searchTermIndex + searchTermLength));
 
         return highlightedTitle;
     }
@@ -77,7 +83,7 @@ WI.SearchResultTreeElement = class SearchResultTreeElement extends WI.GeneralTre
 
     get filterableData()
     {
-        return {text: [this.representedObject.title]};
+        return {text: this._modifiedTitle};
     }
 
     get synthesizedTextValue()
