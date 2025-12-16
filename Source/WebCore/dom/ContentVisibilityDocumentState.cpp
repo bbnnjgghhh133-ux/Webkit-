@@ -235,7 +235,8 @@ void ContentVisibilityDocumentState::updateContentRelevancyForScrollIfNeeded(con
         updateViewportProximity(*scrollAnchorRoot, ViewportProximity::Near);
         // Since we may not have determined initial visibility yet, force scheduling the content relevancy update.
         scrollAnchorRoot->protectedDocument()->scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
-        scrollAnchorRoot->protectedDocument()->updateRelevancyOfContentVisibilityElements();
+        if (scrollAnchorRoot->protectedDocument()->updateRelevancyOfContentVisibilityElements() == DidUpdateAnyContentRelevancy::Yes)
+            scrollAnchorRoot->protectedDocument()->updateLayoutIgnorePendingStylesheets();
     }
 }
 
