@@ -662,11 +662,9 @@ process_deallocation_log_with_config(pas_thread_local_cache* cache,
 
     pas_lock* last_held_lock;
 
-    if (!pas_segregated_deallocation_logging_mode_does_logging(
-            pas_segregated_page_config_logging_mode_for_role(page_config, role))) {
-        pas_panic("Deallocation logging is disabled for %s/%s, but here we are.\n",
-                  pas_segregated_page_config_kind_get_string(page_config.kind),
-                  pas_segregated_page_role_get_string(role));
+    if (!pas_segregated_deallocation_logging_mode_does_logging(page_config.exclusive_logging_mode)) {
+        pas_panic("Deallocation logging is disabled for %s, but here we are.\n",
+                  pas_segregated_page_config_kind_get_string(page_config.kind));
     }
 
     last_held_lock = NULL;
@@ -686,7 +684,7 @@ process_deallocation_log_with_config(pas_thread_local_cache* cache,
 
         default:
             last_held_lock = *held_lock;
-            pas_segregated_page_deallocate(begin, held_lock, deallocation_mode, cache, page_config, role);
+            pas_segregated_page_deallocate(begin, held_lock, deallocation_mode, cache, page_config);
             if (verbose && *held_lock != last_held_lock && last_held_lock)
                 pas_log("Switched lock from %p to %p.\n", last_held_lock, *held_lock);
             
@@ -727,11 +725,6 @@ static PAS_ALWAYS_INLINE void flush_deallocation_log_without_resetting(
         switch ((pas_segregated_page_config_kind_and_role)
                 ((encoded_begin & PAS_SEGREGATED_PAGE_CONFIG_KIND_AND_ROLE_MASK) >> PAS_SEGREGATED_PAGE_CONFIG_KIND_AND_ROLE_SHIFT)) {
 #define PAS_DEFINE_SEGREGATED_PAGE_CONFIG_KIND(name, value) \
-        case pas_segregated_page_config_kind_ ## name ## _and_shared_role: \
-            process_deallocation_log_with_config( \
-                thread_local_cache, deallocation_mode, value, pas_segregated_page_shared_role, &index, \
-                encoded_begin, &held_lock); \
-            break; \
         case pas_segregated_page_config_kind_ ## name ## _and_exclusive_role: \
             process_deallocation_log_with_config( \
                 thread_local_cache, deallocation_mode, value, pas_segregated_page_exclusive_role, &index, \

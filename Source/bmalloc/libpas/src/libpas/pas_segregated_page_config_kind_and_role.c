@@ -36,8 +36,6 @@ pas_segregated_page_config_kind_and_role_get_string(pas_segregated_page_config_k
 {
     switch (kind_and_role) {
 #define PAS_DEFINE_SEGREGATED_PAGE_CONFIG_KIND(name, value) \
-    case pas_segregated_page_config_kind_ ## name ## _and_shared_role: \
-        return "shared_" #name; \
     case pas_segregated_page_config_kind_ ## name ## _and_exclusive_role: \
         return "exclusive_" #name;
 #include "pas_segregated_page_config_kind.def"

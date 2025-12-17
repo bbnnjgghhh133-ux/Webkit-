@@ -69,7 +69,6 @@ void addLotsOfHeapsAndThreadsTests()
 {
 #if PAS_ENABLE_BMALLOC
     ForceTLAs forceTLAs;
-    ForcePartials forcePartials;
     
     ADD_TEST(testLotsOfHeapsAndThreads(10000, 100, 10));
     ADD_TEST(testLotsOfHeapsAndThreads(25000, 100, 10));

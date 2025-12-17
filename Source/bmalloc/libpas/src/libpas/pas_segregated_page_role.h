@@ -30,24 +30,12 @@
 
 PAS_BEGIN_EXTERN_C;
 
+/* MPTODO remove this whole thing */
 enum pas_segregated_page_role {
-    pas_segregated_page_shared_role,
     pas_segregated_page_exclusive_role
 };
 
 typedef enum pas_segregated_page_role pas_segregated_page_role;
-
-static inline const char* pas_segregated_page_role_get_string(pas_segregated_page_role role)
-{
-    switch (role) {
-    case pas_segregated_page_shared_role:
-        return "shared";
-    case pas_segregated_page_exclusive_role:
-        return "exclusive";
-    }
-    PAS_ASSERT_NOT_REACHED();
-    return NULL;
-}
 
 PAS_END_EXTERN_C;
 

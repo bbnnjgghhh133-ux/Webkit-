@@ -94,10 +94,6 @@ struct pas_segregated_page {
        
        ineligible_exclusive: same as exclusive, but eligibility has not been noted.
        
-       shared_handle: it's shared by the shared page directory and possibly some number of view
-           directories. Eligibility is noted by whether the partial directories appear in the
-           eligibility table.
-    
        Note that in both cases, this field kinda implicitly gives us a "eligibility_has_been_noted"
        field. Here's what that means. Eligible = has at least one free object.
        

@@ -956,14 +956,12 @@ void addSpotTests(bool testEnumerator)
     ADD_GROUP(addTheTests(10, testEnumerator));
     
     {
-        ForceExclusives forceExclusives;
         DisableBitfit disableBitfit;
         ADD_GROUP(addTheTests(1, testEnumerator));
     }
     
     {
         ForceTLAs forceTLAs;
-        ForcePartials forcePartials;
         ADD_GROUP(addTheTests(1, false));
     }
     
@@ -998,20 +996,13 @@ void addIsoTests()
         }
     
         {
-            ForceExclusives forceExclusives;
-            ADD_GROUP(addTheTests(1, false));
-        }
-    
-        {
-            ForceExclusives forceExclusives;
             DisableBitfit disableBitfit;
-            ADD_GROUP(addTheTests(1, true)); // This tests enumeration with exclusives on for sure.
+            ADD_GROUP(addTheTests(1, true)); // This tests enumeration with bitfit off for sure.
         }
     
         {
             ForceTLAs forceTLAs;
-            ForcePartials forcePartials;
-            ADD_GROUP(addTheTests(1, true)); // This tests enumeration with partials and TLAs on for sure.
+            ADD_GROUP(addTheTests(1, true)); // This tests enumeration with TLAs on for sure.
         }
     
         {
@@ -1032,7 +1023,6 @@ void addIsoTests()
     
         {
             ForceBaselines forceBaselines;
-            ForcePartials forcePartials;
             ADD_GROUP(addTheTests(1, false));
         }
 

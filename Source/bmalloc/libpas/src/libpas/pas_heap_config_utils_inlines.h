@@ -63,8 +63,6 @@ typedef struct {
             .sharing_mode = pas_share_pages, \
             .statically_allocated = true, \
             .is_part_of_heap = true, \
-            .directory_size_bound_for_partial_views = \
-                PAS_INTRINSIC_BOUND_FOR_PARTIAL_VIEWS, \
             .directory_size_bound_for_baseline_allocators = \
                 PAS_INTRINSIC_BOUND_FOR_BASELINE_ALLOCATORS, \
             .directory_size_bound_for_no_view_cache = \
@@ -85,8 +83,6 @@ typedef struct {
             .sharing_mode = pas_share_pages, \
             .statically_allocated = false, \
             .is_part_of_heap = true, \
-            .directory_size_bound_for_partial_views = \
-                PAS_PRIMITIVE_BOUND_FOR_PARTIAL_VIEWS, \
             .directory_size_bound_for_baseline_allocators = \
                 PAS_PRIMITIVE_BOUND_FOR_BASELINE_ALLOCATORS, \
             .directory_size_bound_for_no_view_cache = \
@@ -106,8 +102,6 @@ typedef struct {
             .sharing_mode = pas_share_pages, \
             .statically_allocated = false, \
             .is_part_of_heap = true, \
-            .directory_size_bound_for_partial_views = \
-                PAS_TYPED_BOUND_FOR_PARTIAL_VIEWS, \
             .directory_size_bound_for_baseline_allocators = \
                 PAS_TYPED_BOUND_FOR_BASELINE_ALLOCATORS, \
             .directory_size_bound_for_no_view_cache = \
@@ -127,8 +121,6 @@ typedef struct {
             .sharing_mode = pas_share_pages, \
             .statically_allocated = false, \
             .is_part_of_heap = true, \
-            .directory_size_bound_for_partial_views = \
-                PAS_FLEX_BOUND_FOR_PARTIAL_VIEWS, \
             .directory_size_bound_for_baseline_allocators = \
                 PAS_FLEX_BOUND_FOR_BASELINE_ALLOCATORS, \
             .directory_size_bound_for_no_view_cache = \
@@ -161,12 +153,6 @@ typedef struct {
         page_caches = ((pas_basic_heap_runtime_config*)heap->runtime_config)->page_caches; \
         \
         switch (role) { \
-        case pas_segregated_page_shared_role: \
-            megapage_cache = &page_caches->small_other_megapage_cache; \
-            megapage_kind = pas_small_other_fast_megapage_kind; \
-            PAS_PROFILE(SMALL_SHARED_SEGREGATED_PAGE_ALLOCATION, heap, megapage_cache); \
-            PAS_MTE_HANDLE(SMALL_SHARED_SEGREGATED_PAGE_ALLOCATION, heap, megapage_cache); \
-            break; \
         case pas_segregated_page_exclusive_role: \
             megapage_cache = &page_caches->small_exclusive_segregated_megapage_cache; \
             megapage_kind = pas_small_exclusive_segregated_fast_megapage_kind; \

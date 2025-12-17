@@ -467,13 +467,10 @@ void addTLCDecommitTests()
         ADD_TEST(testChaosThenDecommit(10000, 48, 100, 1000, 600000000, 3000000));
         ADD_TEST(testChaosThenDecommit(10000, 48, 100, 10000, 600000000, 3000000));
 
-        {
-            ForceExclusives forceExclusives;
-            ADD_TEST(testTLCDecommitThenDeallocate(6666));
-            ADD_TEST(testTLCDecommitThenFlush(6666));
-            ADD_TEST(testTLCDecommitThenDestroy(6666));
-            ADD_TEST(testTLCDecommitThenDestroyInThread(6666));
-        }
+        ADD_TEST(testTLCDecommitThenDeallocate(6666));
+        ADD_TEST(testTLCDecommitThenFlush(6666));
+        ADD_TEST(testTLCDecommitThenDestroy(6666));
+        ADD_TEST(testTLCDecommitThenDestroyInThread(6666));
     }
 
     {

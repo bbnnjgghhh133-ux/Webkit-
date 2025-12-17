@@ -3237,7 +3237,6 @@ void addThingyAndUtilityHeapAllocationTests()
     // pas API outside of ADD_TEST().
     CHECK(!pas_bootstrap_free_heap.num_mapped_bytes);
 
-    ForceExclusives forceExclusives;
     ForceTLAs forceTLAs;
     EpochIsCounter epochIsCounter;
 

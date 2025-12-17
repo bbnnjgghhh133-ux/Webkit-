@@ -1868,7 +1868,13 @@ pas_segregated_heap_ensure_size_directory_for_size(
                         : "null");
             }
 
-            /* If we have partial views, then we want the directory to have the most conservative possible
+            /* While strictly this comment no longer refers to anything 'presently existing' in reality,
+               I'm choosing to leave it in place because it explains a lot of the logic for when we choose
+               to use what alignment for a given allocation. Partial views were a mechanism for reducing
+               memory wasteage by allowing one small-segregated page to house objects of multiple different
+               sizes, separated into exclusive and non-overlapping chunks each owned by a 'partial view'.
+
+               If we have partial views, then we want the directory to have the most conservative possible
                alignment, which is what we would have so far: it's the alignment the user asked for, possibly
                bumped up to minalign. That's because we bump-allocate partial view memory out of shared views,
                and it's possible (for example) to have a 256-size directory that wants to bump-allocate at an
@@ -1885,18 +1891,16 @@ pas_segregated_heap_ensure_size_directory_for_size(
                freed then those pages will get decommitted. But this creates a new unique source of external
                fragmentation. I suspect that this problem is super unlikely since memalign is rare to begin with.
 
-               So, currently we just execute the code below if we will never have partial views. No partial views
-               means no possibility of the internal fragmentation problem, so then we just want to avoid the
-               external fragmentation problem. */
-            if (!heap->runtime_config->directory_size_bound_for_partial_views) {
-                alignment = (size_t)1 << __builtin_ctzl(object_size);
+               So, in practice: we always execute the code below, because we never ever have partial views.
+               No partial views means no possibility of the internal fragmentation problem, so then we just
+               want to avoid the external fragmentation problem. */
+            alignment = (size_t)1 << __builtin_ctzl(object_size);
 
-                if (verbose)
-                    pas_log("Bumped alignment for object_size = %zu up to %zu.\n", object_size, alignment);
+            if (verbose)
+                pas_log("Bumped alignment for object_size = %zu up to %zu.\n", object_size, alignment);
 
-                PAS_ASSERT(pas_is_aligned(object_size, alignment));
-                PAS_ASSERT(!pas_is_aligned(object_size, alignment << (size_t)1));
-            }
+            PAS_ASSERT(pas_is_aligned(object_size, alignment));
+            PAS_ASSERT(!pas_is_aligned(object_size, alignment << (size_t)1));
 
             result = pas_segregated_size_directory_create(
                 heap,

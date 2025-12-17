@@ -90,10 +90,6 @@ static PAS_ALWAYS_INLINE bool pas_try_deallocate_not_small_exclusive_segregated(
         pas_page_base_and_kind page_and_kind;
         page_and_kind = pas_get_page_base_and_kind_for_small_other_in_fast_megapage(begin, config);
         switch (page_and_kind.page_kind) {
-        case pas_small_shared_segregated_page_kind:
-            pas_segregated_page_log_or_deallocate(
-                begin, thread_local_cache, config.small_segregated_config, pas_segregated_page_shared_role);
-            return true;
         case pas_small_bitfit_page_kind:
             config.small_bitfit_config.specialized_page_deallocate_with_page(
                 pas_page_base_get_bitfit(page_and_kind.page_base),
@@ -114,11 +110,6 @@ static PAS_ALWAYS_INLINE bool pas_try_deallocate_not_small_exclusive_segregated(
     page_base = config.page_header_func(begin);
     if (page_base) {
         switch (pas_page_base_get_kind(page_base)) {
-        case pas_small_shared_segregated_page_kind:
-            PAS_ASSERT(!config.small_segregated_is_in_megapage);
-            pas_segregated_page_log_or_deallocate(
-                begin, thread_local_cache, config.small_segregated_config, pas_segregated_page_shared_role);
-            return true;
         case pas_small_exclusive_segregated_page_kind:
             PAS_ASSERT(!config.small_segregated_is_in_megapage);
             pas_segregated_page_log_or_deallocate(
@@ -129,10 +120,6 @@ static PAS_ALWAYS_INLINE bool pas_try_deallocate_not_small_exclusive_segregated(
             config.small_bitfit_config.specialized_page_deallocate_with_page(
                 pas_page_base_get_bitfit(page_base),
                 begin);
-            return true;
-        case pas_medium_shared_segregated_page_kind:
-            pas_segregated_page_log_or_deallocate(
-                begin, thread_local_cache, config.medium_segregated_config, pas_segregated_page_shared_role);
             return true;
         case pas_medium_exclusive_segregated_page_kind:
             pas_segregated_page_log_or_deallocate(

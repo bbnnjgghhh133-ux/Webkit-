@@ -31,9 +31,9 @@
 
 PAS_BEGIN_EXTERN_C;
 
+/* MPTODO rename _and_exclusive_role everywhere */
 enum pas_segregated_page_config_kind_and_role {
 #define PAS_DEFINE_SEGREGATED_PAGE_CONFIG_KIND(name, value) \
-    pas_segregated_page_config_kind_ ## name ## _and_shared_role, \
     pas_segregated_page_config_kind_ ## name ## _and_exclusive_role,
 #include "pas_segregated_page_config_kind.def"
 #undef PAS_DEFINE_SEGREGATED_PAGE_CONFIG_KIND
@@ -48,9 +48,6 @@ typedef enum pas_segregated_page_config_kind_and_role pas_segregated_page_config
 
 #if PAS_COMPILER(CLANG)
 #define PAS_DEFINE_SEGREGATED_PAGE_CONFIG_KIND(name, value) \
-    _Static_assert(pas_segregated_page_config_kind_ ## name ## _and_shared_role \
-                   < (1u << PAS_SEGREGATED_PAGE_CONFIG_KIND_AND_ROLE_NUM_BITS), \
-                   "Kind-and-role doesn't fit in kind-and-role bits"); \
     _Static_assert(pas_segregated_page_config_kind_ ## name ## _and_exclusive_role \
                    < (1u << PAS_SEGREGATED_PAGE_CONFIG_KIND_AND_ROLE_NUM_BITS), \
                    "Kind-and-role doesn't fit in kind-and-role bits");
@@ -72,9 +69,6 @@ static inline pas_segregated_page_config_kind_and_role pas_segregated_page_confi
 #define PAS_DEFINE_SEGREGATED_PAGE_CONFIG_KIND(name, value) \
         case pas_segregated_page_config_kind_ ## name: \
             switch (role) { \
-            case pas_segregated_page_shared_role: \
-                PAS_ASSERT(result == pas_segregated_page_config_kind_ ## name ## _and_shared_role); \
-                break; \
             case pas_segregated_page_exclusive_role: \
                 PAS_ASSERT(result == pas_segregated_page_config_kind_ ## name ## _and_exclusive_role); \
                 break; \

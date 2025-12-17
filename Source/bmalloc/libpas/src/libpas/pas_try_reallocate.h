@@ -252,11 +252,6 @@ pas_try_reallocate(void* old_ptr,
         pas_page_base_and_kind page_and_kind;
         page_and_kind = pas_get_page_base_and_kind_for_small_other_in_fast_megapage(begin, config);
         switch (page_and_kind.page_kind) {
-        case pas_small_shared_segregated_page_kind:
-            return pas_try_reallocate_table_segregated_case(
-                page_and_kind.page_base, begin, heap, new_size, allocation_mode, config.small_segregated_config,
-                pas_segregated_page_shared_role, teleport_rule, free_mode, allocate_callback,
-                allocate_callback_arg);
         case pas_small_bitfit_page_kind:
             return pas_try_reallocate_table_bitfit_case(
                 page_and_kind.page_base, begin, heap, new_size, allocation_mode, config.small_bitfit_config,
@@ -276,12 +271,6 @@ pas_try_reallocate(void* old_ptr,
         page_base = config.page_header_func(begin);
         if (page_base) {
             switch (pas_page_base_get_kind(page_base)) {
-            case pas_small_shared_segregated_page_kind:
-                PAS_ASSERT(!config.small_segregated_is_in_megapage);
-                return pas_try_reallocate_table_segregated_case(
-                    page_base, begin, heap, new_size, allocation_mode, config.small_segregated_config,
-                    pas_segregated_page_shared_role, teleport_rule, free_mode, allocate_callback,
-                    allocate_callback_arg);
 
             case pas_small_exclusive_segregated_page_kind:
                 PAS_ASSERT(!config.small_segregated_is_in_megapage);
@@ -295,12 +284,6 @@ pas_try_reallocate(void* old_ptr,
                 return pas_try_reallocate_table_bitfit_case(
                     page_base, begin, heap, new_size, allocation_mode, config.small_bitfit_config,
                     teleport_rule, free_mode, allocate_callback, allocate_callback_arg);
-
-            case pas_medium_shared_segregated_page_kind:
-                return pas_try_reallocate_table_segregated_case(
-                    page_base, begin, heap, new_size, allocation_mode, config.medium_segregated_config,
-                    pas_segregated_page_shared_role, teleport_rule, free_mode, allocate_callback,
-                    allocate_callback_arg);
 
             case pas_medium_exclusive_segregated_page_kind:
                 return pas_try_reallocate_table_segregated_case(

@@ -553,6 +553,8 @@ in this order:
   value, executes an acqrel fence (probably overkill -- probably could just be a store fence), and then
   increments the size. This ensures nobody sees the view until we are ready.
 
+MPTODO update documentation :)
+
 Directories just choose what kind of view they will create and then create an empty form of that view. So, right
 at the point where the vector append happens, the view will report itself as not yet being initialized. However,
 any thread can initialize an empty view. The normal flow of allocation means asking a view to "start
@@ -1158,9 +1160,7 @@ The header file usually looks like this:
         .small_segregated_page_size = PAS_SMALL_PAGE_DEFAULT_SIZE, \
         .small_segregated_wasteage_handicap = PAS_SMALL_PAGE_HANDICAP, \
         .small_exclusive_segregated_logging_mode = pas_segregated_deallocation_size_oblivious_logging_mode, \
-        .small_shared_segregated_logging_mode = pas_segregated_deallocation_no_logging_mode, \
         .small_exclusive_segregated_enable_empty_word_eligibility_optimization = false, \
-        .small_shared_segregated_enable_empty_word_eligibility_optimization = false, \
         .small_segregated_use_reversed_current_word = PAS_ARM64, \
         .enable_view_cache = false, \
         .use_small_bitfit = true, \
