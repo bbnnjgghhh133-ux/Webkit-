@@ -117,8 +117,6 @@ css/ShorthandSerializer.cpp
 css/StyleProperties.cpp
 css/StyleRuleImport.cpp
 css/StyleSheetContents.cpp
-css/query/ContainerQueryFeatures.cpp
-css/query/MediaQueryFeatures.cpp
 css/typedom/CSSNumericValue.cpp
 css/typedom/CSSStyleValueFactory.cpp
 css/typedom/ComputedStylePropertyMapReadOnly.cpp
