@@ -90,8 +90,6 @@ void BidiBrowsingContextAgent::close(const BrowsingContext& browsingContext, std
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
     // FIXME: implement `promptUnload` option.
-    // Per WebDriver BiDi, passing a non-top-level context is an `invalid argument` error.
-    // Preserve the existing behavior for invalid or unknown ids.
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(browsingContext.isEmpty(), FrameNotFound);
 
     auto handles = session->extractBrowsingContextHandles(browsingContext);
