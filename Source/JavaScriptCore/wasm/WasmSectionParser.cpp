@@ -276,7 +276,6 @@ auto SectionParser::parseResizableLimits(uint64_t& initial, std::optional<uint64
     isShared = flags & isSharedMask;
     is64bit = flags & is64bitMask;
     WASM_PARSER_FAIL_IF(isShared && !Options::useWasmFaultSignalHandler(), "shared memory is not enabled"_s);
-    WASM_PARSER_FAIL_IF(is64bit && !Options::useWasmMemory64(), "Memory64 is not enabled"_s);
 
     if (is64bit)
         WASM_PARSER_FAIL_IF(!parseVarUInt64(initial), "can't parse resizable limits initial page count"_s);

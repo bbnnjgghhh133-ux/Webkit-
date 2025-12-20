@@ -1,5 +1,5 @@
 //@ skip if $addressBits <= 32
-//@ runDefaultWasm("-m", "--useBBQJIT=0", "--useWasmMemory64=1")
+//@ runDefaultWasm("-m", "--useBBQJIT=1", "--useWasmMemory64=1", "--useWasmIPInt=0")
 import { instantiate } from "../wabt-wrapper.js";
 import * as assert from "../assert.js";
 
