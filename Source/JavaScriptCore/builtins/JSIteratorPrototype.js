@@ -472,6 +472,46 @@ function windows(windowSize /*, undersized */)
     return @iteratorHelperCreate(generator, iterated);
 }
 
+// https://tc39.es/proposal-iterator-join/
+function join(separator)
+{
+    "use strict";
+
+    if (!@isObject(this))
+        @throwTypeError("Iterator.prototype.join requires that |this| be an Object.");
+
+    var iterated = this;
+    var iteratedNextMethod = this.next;
+
+    var separatorString;
+    if (separator === @undefined)
+        separatorString = ",";
+    else
+        @ifAbruptCloseIterator(iterated, separatorString = @toString(separator));
+
+    var string = "";
+    var first = true;
+    for (;;) {
+        var result = @iteratorGenericNext(iteratedNextMethod, iterated);
+        if (result.done)
+            break;
+
+        if (first)
+            first = false;
+        else
+            string += separatorString;
+
+        var value = result.value;
+        if (!@isUndefinedOrNull(value)) {
+            var valueString;
+            @ifAbruptCloseIterator(iterated, valueString = @toString(value));
+            string += valueString;
+        }
+    }
+
+    return string;
+}
+
 // https://tc39.es/proposal-explicit-resource-management/#sec-%iteratorprototype%-object
 @overriddenName="[Symbol.dispose]"
 function dispose()
