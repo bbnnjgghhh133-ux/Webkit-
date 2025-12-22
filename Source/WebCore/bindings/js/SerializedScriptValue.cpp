@@ -4823,7 +4823,6 @@ private:
             fail();
             return JSValue();
         }
-
         if (!m_mediaStreamTrackHandles[index])
             m_mediaStreamTrackHandles[index] = MediaStreamTrackHandle::create(WTF::move(*std::exchange(m_serializedMediaStreamTrackHandles.at(index), { })));
 

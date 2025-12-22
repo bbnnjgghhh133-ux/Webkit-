@@ -690,7 +690,7 @@ Ref<MediaStreamTrack::Keeper> MediaStreamTrack::keeper()
 {
     RefPtr keeper = m_keeper.get();
     if (!keeper) {
-        keeper = Keeper::create();
+        keeper = Keeper::create(enabled());
         m_keeper = *keeper;
     }
 
