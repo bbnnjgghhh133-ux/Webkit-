@@ -47,12 +47,15 @@
 #include <wtf/ProcessID.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
+#include <wtf/text/StringToIntegerConversion.h>
 
 namespace WebKit {
 
 using namespace Inspector;
 using BrowsingContext = Inspector::Protocol::BidiBrowsingContext::BrowsingContext;
 using EvaluateResultType = Inspector::Protocol::BidiScript::EvaluateResultType;
+
+static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteValue(const JSON::Value*);
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BidiScriptAgent);
 
@@ -63,6 +66,89 @@ BidiScriptAgent::BidiScriptAgent(WebAutomationSession& session, BackendDispatche
 }
 
 BidiScriptAgent::~BidiScriptAgent() = default;
+
+static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteValue(const JSON::Value* jsonValue)
+{
+    // FIXME: Implement full BiDi RemoteValue deserialization (array, object, map, set, etc.)
+    // https://bugs.webkit.org/show_bug.cgi?id=288060
+    using namespace Inspector::Protocol::BidiScript;
+
+    auto out = RemoteValue::create();
+    auto object = jsonValue ? jsonValue->asObject() : nullptr;
+    if (!object)
+        return out.setType(RemoteValueType::Undefined).release();
+
+    String typeString = object->getString("type"_s);
+
+    // Primitive types with values
+    if (typeString == "string"_s) {
+        auto remoteValue = out.setType(RemoteValueType::String).release();
+        remoteValue->setValue(JSON::Value::create(object->getString("value"_s)));
+        return remoteValue;
+    }
+    if (typeString == "number"_s) {
+        auto remoteValue = out.setType(RemoteValueType::Number).release();
+        if (auto num = object->getDouble("value"_s))
+            remoteValue->setValue(JSON::Value::create(*num));
+        else
+            remoteValue->setValue(JSON::Value::create(object->getString("value"_s)));
+        return remoteValue;
+    }
+    if (typeString == "boolean"_s) {
+        auto remoteValue = out.setType(RemoteValueType::Boolean).release();
+        if (auto b = object->getBoolean("value"_s))
+            remoteValue->setValue(JSON::Value::create(*b));
+        return remoteValue;
+    }
+    if (typeString == "bigint"_s) {
+        auto remoteValue = out.setType(RemoteValueType::Bigint).release();
+        remoteValue->setValue(JSON::Value::create(object->getString("value"_s)));
+        return remoteValue;
+    }
+
+    // Primitive types without values
+    if (typeString == "null"_s)
+        return out.setType(RemoteValueType::Null).release();
+    if (typeString == "symbol"_s)
+        return out.setType(RemoteValueType::Symbol).release();
+    if (typeString == "function"_s)
+        return out.setType(RemoteValueType::Function).release();
+
+    // Simple structured types
+    if (typeString == "date"_s) {
+        auto remoteValue = out.setType(RemoteValueType::Date).release();
+        remoteValue->setValue(JSON::Value::create(object->getString("value"_s)));
+        return remoteValue;
+    }
+    if (typeString == "regexp"_s) {
+        auto remoteValue = out.setType(RemoteValueType::Regexp).release();
+        if (auto value = object->getValue("value"_s))
+            remoteValue->setValue(value.releaseNonNull());
+        return remoteValue;
+    }
+
+    // Other types that serialize without values
+    if (typeString == "promise"_s)
+        return out.setType(RemoteValueType::Promise).release();
+    if (typeString == "error"_s)
+        return out.setType(RemoteValueType::Error).release();
+
+    // For unknown/unhandled types, pass through the original JSON structure
+    // This allows complex types like iterators, objects, arrays, etc. to be preserved
+    // even if we don't explicitly deserialize them yet
+    if (!typeString.isNull()) {
+        // Try to match known type strings to enum values
+        if (typeString == "object"_s) {
+            auto remoteValue = out.setType(RemoteValueType::Object).release();
+            if (auto value = object->getValue("value"_s))
+                remoteValue->setValue(value.releaseNonNull());
+            return remoteValue;
+        }
+        // For any other unknown types, default to undefined
+    }
+
+    return out.setType(RemoteValueType::Undefined).release();
+}
 
 void BidiScriptAgent::callFunction(const String& functionDeclaration, bool awaitPromise, Ref<JSON::Object>&& target, RefPtr<JSON::Array>&& arguments, std::optional<Inspector::Protocol::BidiScript::ResultOwnership>&&, RefPtr<JSON::Object>&& optionalSerializationOptions, RefPtr<JSON::Object>&& optionalThis, std::optional<bool>&& optionalUserActivation, CommandCallbackOf<Inspector::Protocol::BidiScript::EvaluateResultType, String, RefPtr<Inspector::Protocol::BidiScript::RemoteValue>, RefPtr<Inspector::Protocol::BidiScript::ExceptionDetails>>&& callback)
 {
@@ -126,37 +212,148 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
     });
 }
 
-void BidiScriptAgent::evaluate(const String& expression, bool awaitPromise, Ref<JSON::Object>&& target, std::optional<Inspector::Protocol::BidiScript::ResultOwnership>&&, RefPtr<JSON::Object>&& optionalSerializationOptions, std::optional<bool>&& optionalUserActivation, CommandCallbackOf<Inspector::Protocol::BidiScript::EvaluateResultType, String, RefPtr<Inspector::Protocol::BidiScript::RemoteValue>, RefPtr<Inspector::Protocol::BidiScript::ExceptionDetails>>&& callback)
+void BidiScriptAgent::evaluate(const String& expression, bool awaitPromise, Ref<JSON::Object>&& target, std::optional<Inspector::Protocol::BidiScript::ResultOwnership>&&, RefPtr<JSON::Object>&&, std::optional<bool>&&, CommandCallbackOf<Inspector::Protocol::BidiScript::EvaluateResultType, String, RefPtr<Inspector::Protocol::BidiScript::RemoteValue>, RefPtr<Inspector::Protocol::BidiScript::ExceptionDetails>>&& callback)
 {
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
-    // FIXME: handle non-BrowsingContext obtained from `Target`.
+    // FIXME: Add full parameter validation (resultOwnership, serializationOptions, sandbox, realm targets, etc.)
+    // https://bugs.webkit.org/show_bug.cgi?id=288060
     std::optional<BrowsingContext> browsingContext = target->getString("context"_s);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!browsingContext, InvalidParameter);
 
     auto pageAndFrameHandles = session->extractBrowsingContextHandles(*browsingContext);
     ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
-    auto& [topLevelContextHandle, frameHandle] = pageAndFrameHandles.value();
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->webPageProxyForHandle(*browsingContext), FrameNotFound);
 
-    // FIXME: handle `awaitPromise` option.
-    // FIXME: handle `resultOwnership` option.
-    // FIXME: handle `serializationOptions` option.
+    String realmId = m_realmRegistry.realmIdForContext(*browsingContext);
 
-    String functionDeclaration = makeString("function() {\n return "_s, expression, "; \n}"_s);
-    String realmId = generateRealmIdForBrowsingContext(*browsingContext);
-    session->evaluateJavaScriptFunction(topLevelContextHandle, frameHandle, functionDeclaration, JSON::Array::create(), false, optionalUserActivation.value_or(false), std::nullopt, [callback = WTF::move(callback), realmId](Inspector::CommandResult<String>&& result) {
-        auto evaluateResultType = result.has_value() ? EvaluateResultType::Success : EvaluateResultType::Exception;
-        auto resultObject = Inspector::Protocol::BidiScript::RemoteValue::create()
-            .setType(Inspector::Protocol::BidiScript::RemoteValueType::Object)
+    session->evaluateBidiScript(*browsingContext, emptyString(), expression, awaitPromise, 1, std::nullopt,
+        [weakThis = WeakPtr { *this }, callback = WTF::move(callback), realmId = realmId.isolatedCopy(), expression = expression.isolatedCopy()](Inspector::CommandResult<String>&& result) mutable {
+            CheckedPtr protectedThis = weakThis.get();
+            if (!protectedThis)
+                return;
+            protectedThis->finishEvaluateBidiScriptResult(realmId, expression, WTF::move(result), WTF::move(callback));
+        });
+}
+
+void BidiScriptAgent::finishEvaluateBidiScriptResult(const String& realmId, const String& expression, Inspector::CommandResult<String>&& result, Inspector::CommandCallbackOf<Inspector::Protocol::BidiScript::EvaluateResultType, String, RefPtr<Inspector::Protocol::BidiScript::RemoteValue>, RefPtr<Inspector::Protocol::BidiScript::ExceptionDetails>>&& callback)
+{
+    // FIXME: Implement full BiDi exception details (stack traces, line/column numbers, exception type)
+    // https://bugs.webkit.org/show_bug.cgi?id=304548
+    using namespace Inspector::Protocol;
+
+    if (!result.has_value()) {
+        // IPC or internal error - NOT a JavaScript exception
+        // Include diagnostic information from the underlying error
+        String errorText = makeString("Internal error: script evaluation failed"_s);
+        if (!result.error().isEmpty())
+            errorText = makeString("Internal error: "_s, result.error());
+
+        auto exceptionRemote = BidiScript::RemoteValue::create()
+            .setType(BidiScript::RemoteValueType::Error)
             .release();
+        // stackTrace is required by protocol, but empty for internal failures (no JS stack available)
+        auto stackTrace = BidiScript::StackTrace::create()
+            .setCallFrames(JSON::ArrayOf<BidiScript::StackFrame>::create())
+            .release();
+        auto exceptionDetails = BidiScript::ExceptionDetails::create()
+            .setText(errorText)
+            .setLineNumber(0)
+            .setColumnNumber(0)
+            .setException(WTF::move(exceptionRemote))
+            .setStackTrace(WTF::move(stackTrace))
+            .release();
+        callback({ { BidiScript::EvaluateResultType::Exception, realmId, nullptr, WTF::move(exceptionDetails) } });
+        return;
+    }
 
-        // FIXME: handle serializing different RemoteValue types as JSON here.
-        if (result)
-            resultObject->setValue(JSON::Value::create(WTF::move(result.value())));
+    auto envelopePayload = JSON::Value::parseJSON(result.value());
+    auto envelopeObj = envelopePayload ? envelopePayload->asObject() : nullptr;
 
-        callback({ { evaluateResultType, realmId, WTF::move(resultObject), nullptr } });
-    });
+    // Handle malformed envelope (internal error - failed to parse or not an object)
+    if (!envelopeObj) {
+        String errorText = makeString("Internal error: malformed BiDi envelope (failed to parse result as JSON object)"_s);
+        auto exceptionRemote = BidiScript::RemoteValue::create()
+            .setType(BidiScript::RemoteValueType::Error)
+            .release();
+        // stackTrace is required by protocol, but empty for internal failures (no JS stack available)
+        auto stackTrace = BidiScript::StackTrace::create()
+            .setCallFrames(JSON::ArrayOf<BidiScript::StackFrame>::create())
+            .release();
+        auto exceptionDetails = BidiScript::ExceptionDetails::create()
+            .setText(errorText)
+            .setLineNumber(0)
+            .setColumnNumber(0)
+            .setException(WTF::move(exceptionRemote))
+            .setStackTrace(WTF::move(stackTrace))
+            .release();
+        callback({ { BidiScript::EvaluateResultType::Exception, realmId, nullptr, WTF::move(exceptionDetails) } });
+        return;
+    }
+
+    // Handle JavaScript exception (__ok == false means user's JS code threw)
+    if (!envelopeObj->getBoolean("__ok"_s).value_or(false)) {
+        String errorMessage = "JavaScript exception"_s;
+        String errorName = "Error"_s;
+        String errorStack;
+
+        // Extract exception details from the envelope's "e" field
+        if (auto errorValue = envelopeObj->getValue("e"_s)) {
+            if (auto errorObj = errorValue->asObject()) {
+                if (auto message = errorObj->getString("message"_s); !message.isNull())
+                    errorMessage = message;
+                if (auto name = errorObj->getString("name"_s); !name.isNull())
+                    errorName = name;
+                if (auto stack = errorObj->getString("stack"_s); !stack.isNull())
+                    errorStack = stack;
+            }
+        }
+
+        // Construct a basic error object structure for RemoteValue.value
+        auto errorObject = JSON::Object::create();
+        errorObject->setString("name"_s, errorName);
+        errorObject->setString("message"_s, errorMessage);
+        if (!errorStack.isNull())
+            errorObject->setString("stack"_s, errorStack);
+
+        auto exceptionRemote = BidiScript::RemoteValue::create()
+            .setType(BidiScript::RemoteValueType::Error)
+            .release();
+        exceptionRemote->setValue(WTF::move(errorObject));
+
+        // stackTrace is required by protocol - empty until full stack trace extraction is implemented (bug 304548)
+        auto stackTrace = BidiScript::StackTrace::create()
+            .setCallFrames(JSON::ArrayOf<BidiScript::StackFrame>::create())
+            .release();
+        auto exceptionDetails = BidiScript::ExceptionDetails::create()
+            .setText(errorMessage)
+            .setLineNumber(0)
+            .setColumnNumber(0)
+            .setException(WTF::move(exceptionRemote))
+            .setStackTrace(WTF::move(stackTrace))
+            .release();
+        callback({ { BidiScript::EvaluateResultType::Exception, realmId, nullptr, WTF::move(exceptionDetails) } });
+        return;
+    }
+
+    // Success case
+    auto remoteValue = envelopeObj->getValue("remote"_s);
+    auto remote = deserializeRemoteValue(remoteValue.get());
+    callback({ { BidiScript::EvaluateResultType::Success, realmId, WTF::move(remote), nullptr } });
+}
+
+// RealmRegistryStub implementation
+String BidiScriptAgent::RealmRegistryStub::realmIdForContext(const String& contextId) const
+{
+    return makeString("realm-"_s, contextId);
+}
+
+std::optional<String> BidiScriptAgent::RealmRegistryStub::contextForRealmId(const String& realmId) const
+{
+    if (realmId.startsWith("realm-"_s))
+        return realmId.substring(6);
+    return std::nullopt;
 }
 
 void BidiScriptAgent::getRealms(const BrowsingContext& optionalBrowsingContext, std::optional<Inspector::Protocol::BidiScript::RealmType>&& optionalRealmType, Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RealmInfo>>>&& callback)
