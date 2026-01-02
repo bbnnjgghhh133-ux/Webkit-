@@ -49,6 +49,9 @@ public:
     FloatRect resourceBoundingBox(const RenderObject&, RepaintRectCalculation);
 
     void invalidateFilter();
+
+private:
+    bool requiresLayer() const final { return false; }
 };
 
 } // namespace WebCore
