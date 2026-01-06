@@ -90,6 +90,11 @@ void JSIteratorPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
         JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION("windows"_s, jsIteratorPrototypeWindowsCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
 
+    if (Options::useIteratorJoin()) {
+        // https://tc39.es/proposal-iterator-join/
+        JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->join, jsIteratorPrototypeJoinCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    }
+
     if (Options::useExplicitResourceManagement())
         JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(vm.propertyNames->disposeSymbol, jsIteratorPrototypeDisposeCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
