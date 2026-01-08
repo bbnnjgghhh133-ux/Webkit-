@@ -1530,6 +1530,323 @@ defineWasmBuiltinTrampoline(jsstring, equals, a2)
 # (externref, externref, wasmInstance) -> i32
 defineWasmBuiltinTrampoline(jsstring, compare, a2)
 
+# Low-level logic for JSPI
+# Move $sp down enough to allocate at least this many bytes, ensuring proper $sp alignment.
+macro alloca(byteSize, temp)
+    move byteSize, temp
+    addp StackAlignmentMask, temp
+    andp ~StackAlignmentMask, temp
+    subp temp, sp
+end
+
+macro storeAllArgumentRegisters(base)
+    forEachWasmArgumentGPR(macro(index, reg1, reg2)
+        if ARM64 or ARM64E
+            storepairq reg1, reg2, index * MachineRegisterSize[base]
+        elsif JSVALUE64
+            storeq reg1, (index + 0) * MachineRegisterSize[base]
+            storeq reg2, (index + 1) * MachineRegisterSize[base]
+        else
+            store2ia reg1, reg2, index * MachineRegisterSize[base]
+        end
+    end)
+    forEachWasmArgumentFPR(macro(index, reg1, reg2)
+        if ARM64 or ARM64E
+            storepaird reg1, reg2, NumberOfWasmArgumentGPRs * MachineRegisterSize + index * FPRRegisterSize[base]
+        else
+            stored reg1, NumberOfWasmArgumentGPRs * MachineRegisterSize + (index + 0) * FPRRegisterSize[base]
+            stored reg2, NumberOfWasmArgumentGPRs * MachineRegisterSize + (index + 1) * FPRRegisterSize[base]
+        end
+    end)
+end
+
+macro loadAllArgumentRegisters(base)
+    forEachWasmArgumentGPR(macro(index, gpr1, gpr2)
+        if ARM64 or ARM64E
+            loadpairq index * MachineRegisterSize[base], gpr1, gpr2
+        elsif JSVALUE64
+            loadq (index + 0) * MachineRegisterSize[base], gpr1
+            loadq (index + 1) * MachineRegisterSize[base], gpr2
+        else
+            load2ia index * MachineRegisterSize[base], gpr1, gpr2
+        end
+    end)
+    forEachWasmArgumentFPR(macro(index, fpr1, fpr2)
+        if ARM64 or ARM64E
+            loadpaird NumberOfWasmArgumentGPRs * MachineRegisterSize + index * FPRRegisterSize[base], fpr1, fpr2
+        else
+            loadd NumberOfWasmArgumentGPRs * MachineRegisterSize + (index + 0) * FPRRegisterSize[base], fpr1
+            loadd NumberOfWasmArgumentGPRs * MachineRegisterSize + (index + 1) * FPRRegisterSize[base], fpr2
+        end
+    end)
+end
+
+macro populateSentinelVMEntryRecord(context, vmTemp, temp)
+    loadp PinballHandlerContext::vm[context], vmTemp
+
+    storep vmTemp, VMEntryRecord::m_vm[sp]
+    storep 0, VMEntryRecord::m_context[sp]
+    loadp VM::topCallFrame[vmTemp], temp
+    storep temp, VMEntryRecord::m_prevTopCallFrame[sp]
+    loadp VM::topEntryFrame[vmTemp], temp
+    storep temp, VMEntryRecord::m_prevTopEntryFrame[sp]
+
+    storep cfr, VM::topEntryFrame[vmTemp]
+    storep 0, VM::topCallFrame[vmTemp]
+end
+
+# Allocate space for the slices to implant and prepare the implant call args.
+# a0 should point at the context and is preserved; temp is clobbered.
+macro prepareImplantationCall(temp)
+    loadp PinballHandlerContext::sliceByteSize[a0], temp
+    subp temp, sp # sliceByteSize is always stack-aligned by construction
+    move sp, a1 # a1 = implantation base
+    move cfr, a2 # a2 = returnFP (the sentinel frame)
+    if ARM64 or ARM64E
+        pcrtoaddr _exit_implanted_slice, a3 # a3 = returnPC
+    else
+        leap (_exit_implanted_slice), a3
+    end
+end
+
+macro createArtificialFrame()
+    subp 2 * MachineRegisterSize, sp
+    storep cfr, [sp]
+    move sp, cfr
+end
+
+macro linkCurrentFrameToImplanted(temp)
+    move cfr, temp
+    addp 2 * MachineRegisterSize, temp
+    tagCodePtr r1, temp
+    if ARM64 or ARM64E
+        storepairq r0, r1, [cfr]
+    else
+        storep r0, [cfr]
+        storep r1, MachineRegisterSize[cfr]
+    end
+end
+
+# void teleportForJSPI(CPURegister* calleeSaves, CallFrame* returnOutOfFrame, EncodedJSValue result)
+global _teleportForJSPI
+_teleportForJSPI:
+    restoreCalleeSavesFromBuffer(a0)
+    move a1, sp
+    move a2, r0
+    functionEpilogue()
+    ret
+
+# a0 = globalObject, a1 = callFrame
+global _enterWebAssemblySuspendingFunction
+_enterWebAssemblySuspendingFunction:
+    functionPrologue()
+    # allocate the callee saves buffer and save them
+    alloca(MachineRegisterSize * constexpr NUMBER_OF_CALLEE_SAVES_REGISTERS, t2)
+    copyCalleeSavesToBuffer(sp)
+    move sp, a2
+
+    call _runWebAssemblySuspendingFunction
+
+    restoreCalleeSavesFromBuffer(sp)
+    move cfr, sp
+    functionEpilogue()
+    ret
+
+# EncodedJSValue pinballHandlerRejectFunction(JGlobalObject* globalObject, CallFrame* callFrame)
+global  _pinballHandlerFulfillFunction
+_pinballHandlerFulfillFunction:
+    # This is the host function implementing the fulfilling PinballHandler.
+    # Because it needs to engage in invasive stack surgery and register juggling, the core logic is implemented
+    # here in assembly, with calls to C++ functions implementing higher-level "normal" logic.
+    # Execution state is kept on the stack as a struct PinballHandlerContext, and SP always points at it.
+    # Key invariant: SP is stable and not perturbed by any calls we make.
+    functionPrologue()
+    alloca(constexpr (sizeof(PinballHandlerContext)), ws0)
+    # Capture all callee saves
+    leap PinballHandlerContext::cppCalleeSaves[sp], ws0
+    copyCalleeSavesToBuffer(ws0)
+
+    move sp, a2
+    call _pinballHandlerInitContextForFulfill #(globalObject, callFrame, contextPtr)
+    # Restore callee saves of the evacuated Wasm code
+    loadp PinballHandlerContext::evacuatedCalleeSaves[sp], ws0
+    restoreCalleeSavesFromBuffer(ws0)
+
+.execute:
+    move sp, a0
+    call .execute_evacuated_slice #(context)
+    # Execution returns here from the sentinel frame after the slice has completed
+    # The sentinel has already spilled the return value registers into the context.
+
+    # Finish this iteration and loop to the next slice or exit with the result
+    move sp, a0
+    call _pinballHandlerFulfillFunctionContinue #(context)
+    btinz r0, .execute
+
+    # Done. At this point the context destructor already ran, but plain old data in its callee saves array is okay to use.
+    leap PinballHandlerContext::cppCalleeSaves[sp], ws0
+    restoreCalleeSavesFromBuffer(ws0)
+    loadp PinballHandlerContext::arguments[sp], r0
+    move cfr, sp
+    functionEpilogue()
+    ret
+
+.execute_evacuated_slice:
+    # Perform stack surgery to implant the frames from the slice currently in the context onto the execution stack
+    # and kick off its execution. The function sets up multiple frames on the stack (shown in square brackets):
+    #
+    #      ( caller )
+    #   [ sentinel     ] <- VM.topEntryFrame
+    #   [ Wasm Frame N ]
+    #         ...
+    #   [ Wasm Frame 0 ]
+    #   [ return frame ]
+    #
+    # Wasm Frame 0 may be a WasmToJS frame, and Wasm Frame N may be a JSToWasmFrame.
+    #
+    # At this time we exclusively use the "slab" slicing strategy, which evacuates the entire Wasm stack portion
+    # as a single slice, so Frame 0 is always a WasmToJS frame and Frame N is always a JSToWasmFrame.
+    # This assumption greatly simplifies exception handling.
+    #
+    # The sentinel frame ensures that SP is reset to its original value when returning from the implanted Wasm frames.
+    # That is essential because the caller expects SP to be stable. Wasm slices include additional "headroom" slots
+    # above the topmost frame record and returning from them does not by itself reset SP to the bottom of the caller.
+    # It is also set as the top VM entry frame.
+    #
+    # After all the surgery, the 'ret' at the end of this function does not return to the caller, it returns to Wasm Frame 0.
+    # Prior to that return we must load argument registers with values expected by the slice.
+    # After all Wasm frame have executed, Wasm Frame N returns to the sentinel which then returns to
+    # the caller (pinballHandlerFulfillFunction).
+
+    # Construct the sentinel and make it a VM entry frame.
+    # The sentinel must be right below the PinballHandlerContext allocated by the caller.
+    functionPrologue()
+    vmEntryRecord(cfr, sp)
+    populateSentinelVMEntryRecord(a0, ws0, ws1)
+
+    prepareImplantationCall(ws0) # moves sp further down, loads a1-a3
+    checkStackPointerAlignment(ws0, 0xbad0fff1)
+    # Preserve on the stack the arguments buffer ptr. Two copies both keep stack aligned
+    # and work around the push order difference between arm64 and x86.
+    leap PinballHandlerContext::arguments[a0], ws0
+    push ws0, ws0
+    # Create the return frame.
+    createArtificialFrame()
+    call _pinballHandlerImplantSlice #(context, base, returnFP, returnPC)
+    # Returns: r0 = returnFP, r1 = returnPC of Wasm Frame 0.
+    # Use these values to link the return frame to return into Wasm Frame 0.
+    # r1 should be signed with the address of the slot just above the current frame record,
+    # which incidentally also holds the pointer to load argument registers from (t5).
+
+    # Set the current frame linkage using the values in r0 and r1.
+    # Can't use ws0 or sc0 as a temp in linkCurrentFrameToImplanted() because on x86 they overlap with r0.
+    linkCurrentFrameToImplanted(sc1) # sc1 -> pushed (argsPtr, argsPt) pair
+
+    loadp [sc1], sc0 # sc0 -> arguments buffer
+    loadAllArgumentRegisters(sc0)
+if X86_64
+    move a0, r0
+end
+    checkStackPointerAlignment(ws1, 0xbad0fff2)
+    functionEpilogue()
+    ret # returns into Wasm Frame 0
+
+# Returning into a sentinel frame executes this code
+op(exit_implanted_slice, macro()
+    # We spill all return value registers into the PinballHandlerContext to reuse them (important on x86).
+    # The context struct is right above this frame. ws1 is the only register safe to use before we spill.
+    leap 2 * MachineRegisterSize + PinballHandlerContext::arguments[cfr], ws1
+if X86_64
+    move r0, a0 # fix the usual x86 a0/r0 confusion
+end
+    storeAllArgumentRegisters(ws1)
+
+    vmEntryRecord(cfr, sp)
+    loadp VMEntryRecord::m_vm[sp], t0
+    loadp VMEntryRecord::m_prevTopCallFrame[sp], t1
+    storep t1, VM::topCallFrame[t0]
+    loadp VMEntryRecord::m_prevTopEntryFrame[sp], t1
+    storep t1, VM::topEntryFrame[t0]
+    move cfr, sp
+    functionEpilogue()
+    ret
+end)
+
+# EncodedJSValue pinballHandlerRejectFunction(JGlobalObject* globalObject, CallFrame* callFrame)
+global _pinballHandlerRejectFunction
+_pinballHandlerRejectFunction:
+    functionPrologue()
+
+    alloca(constexpr(sizeof(PinballHandlerContext)), ws0)
+    leap PinballHandlerContext::cppCalleeSaves[sp], ws0
+    copyCalleeSavesToBuffer(ws0)
+    move sp, a2 # additional arg to the init call: the context pointer
+    call _pinballHandlerInitContextForReject #(globalObject, handler, exception, context)
+
+    # if exception is null, just return
+    loadp PinballHandlerContext::exception[sp], ws0
+    btiz ws0, .exitOnNoException
+
+    # Restore callee saves of the evacuated Wasm code
+    loadp PinballHandlerContext::evacuatedCalleeSaves[sp], ws0
+    restoreCalleeSavesFromBuffer(ws0)
+
+    move sp, a0
+    call .unwind_current_slice
+    # Execution returns here from the sentinel frame if the exception was caught in Wasm.
+    # Return value registers were already spilled into the context by the sentinel.
+
+    # For rejections, all slices are handled at once, so none are left to process when we get here.
+    move sp, a0
+    call _pinballHandlerFinishReject #(context)
+
+    leap PinballHandlerContext::cppCalleeSaves[sp], ws1
+    restoreCalleeSavesFromBuffer(ws1)
+    move 0, r0
+    move cfr, sp
+    functionEpilogue()
+    ret
+
+.exitOnNoException:
+    # no need to restore callee saves, we haven't clobbered them yet
+    move 0, r0
+    move cfr, sp
+    functionEpilogue()
+    ret
+
+
+.unwind_current_slice:
+    functionPrologue()
+    vmEntryRecord(cfr, sp)
+    populateSentinelVMEntryRecord(a0, ws0, ws1)
+
+    prepareImplantationCall(ws0)
+    checkStackPointerAlignment(ws0, 0xbad0fff3)
+    # Set up a pretend throwing frame with a zombie callee and a null codeblock.
+    subp 4 * MachineRegisterSize, sp
+    createArtificialFrame()
+    loadp PinballHandlerContext::zombieFrameCallee[a0], ws0
+    storep 0, CodeBlock[cfr]
+    storep ws0, Callee[cfr]
+    storep 0, ArgumentCountIncludingThis[cfr]
+    storep a0, ThisArgumentOffset[cfr] # context, stored temporarily to preserve it across the function call
+
+    call _pinballHandlerImplantSlice #(context, base, returnFP, returnPC)
+    # Returns: r0 = returnFP, r1 = returnPC of Wasm Frame 0.
+    # Use these values to link the return frame to return into Wasm Frame 0.
+    # Don't use sc0 as a linking temp--it overlaps with r0 on x86
+    linkCurrentFrameToImplanted(sc1)
+
+    # Retrieve the context pointer and clean up the frame
+    loadp ThisArgumentOffset[cfr], t0
+    storep 0, ThisArgumentOffset[cfr]
+
+    loadp JSWebAssemblyInstance::m_vm[wasmInstance], t1 # t1 -> vm
+    loadp PinballHandlerContext::exception[t0], t2 # t2 -> exception
+    storep t2, VM::m_exception[t1]
+
+    jmp _wasm_unwind_from_slow_path_trampoline
+
 
 #################################
 # 5. Instruction implementation #
