@@ -72,7 +72,7 @@ list(APPEND WebKit_SOURCES
 
     WebProcess/WebCoreSupport/win/WebPopupMenuWin.cpp
 
-    WebProcess/WebPage/CoordinatedGraphics/DrawingAreaCoordinatedGraphics.cpp
+    WebProcess/WebPage/CoordinatedGraphics/DrawingAreaWinPlayStation.cpp
 
     WebProcess/WebPage/win/WebPageWin.cpp
 

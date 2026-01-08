@@ -26,7 +26,6 @@
 #include "config.h"
 #include "WebPage.h"
 
-#include "DrawingAreaCoordinatedGraphics.h"
 #include "EditorState.h"
 #include "InputMethodState.h"
 #include "MessageSenderInlines.h"
@@ -52,6 +51,12 @@
 #include <WebCore/VisiblePosition.h>
 #include <WebCore/VisibleUnits.h>
 #include <wtf/text/MakeString.h>
+
+#if PLATFORM(PLAYSTATION) || PLATFORM(WIN)
+#include "DrawingAreaWinPlayStation.h"
+#else
+#include "DrawingAreaCoordinatedGraphics.h"
+#endif
 
 #if ENABLE(2022_GLIB_API)
 #include "WebKitWebProcessExtension.h"
