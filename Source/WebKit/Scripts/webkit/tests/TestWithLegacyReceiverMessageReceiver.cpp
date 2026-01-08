@@ -36,6 +36,7 @@
 #include "GestureTypes.h" // NOLINT
 #endif
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "Plugin.h" // NOLINT
 #include "TestWithLegacyReceiverMessages.h" // NOLINT
 #include "WebPreferencesStore.h" // NOLINT
@@ -68,99 +69,120 @@ void TestWithLegacyReceiver::didReceiveMessage(IPC::Connection& connection, IPC:
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::LoadURL::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::LoadURL>(connection, decoder, this, &TestWithLegacyReceiver::loadURL);
         return;
     }
 #if ENABLE(TOUCH_EVENTS)
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::LoadSomething::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::LoadSomething>(connection, decoder, this, &TestWithLegacyReceiver::loadSomething);
         return;
     }
 #endif
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION || SOME_OTHER_MESSAGE_CONDITION))
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::TouchEvent::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::TouchEvent>(connection, decoder, this, &TestWithLegacyReceiver::touchEvent);
         return;
     }
 #endif
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION && SOME_OTHER_MESSAGE_CONDITION))
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::AddEvent::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::AddEvent>(connection, decoder, this, &TestWithLegacyReceiver::addEvent);
         return;
     }
 #endif
 #if ENABLE(TOUCH_EVENTS)
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::LoadSomethingElse::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::LoadSomethingElse>(connection, decoder, this, &TestWithLegacyReceiver::loadSomethingElse);
         return;
     }
 #endif
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::DidReceivePolicyDecision::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::DidReceivePolicyDecision>(connection, decoder, this, &TestWithLegacyReceiver::didReceivePolicyDecision);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::Close::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::Close>(connection, decoder, this, &TestWithLegacyReceiver::close);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::PreferencesDidChange::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::PreferencesDidChange>(connection, decoder, this, &TestWithLegacyReceiver::preferencesDidChange);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::SendDoubleAndFloat::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::SendDoubleAndFloat>(connection, decoder, this, &TestWithLegacyReceiver::sendDoubleAndFloat);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::SendInts::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::SendInts>(connection, decoder, this, &TestWithLegacyReceiver::sendInts);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::CreatePlugin::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithLegacyReceiver::CreatePlugin>(connection, decoder, this, &TestWithLegacyReceiver::createPlugin);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::RunJavaScriptAlert::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithLegacyReceiver::RunJavaScriptAlert>(connection, decoder, this, &TestWithLegacyReceiver::runJavaScriptAlert);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::GetPlugins::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithLegacyReceiver::GetPlugins>(connection, decoder, this, &TestWithLegacyReceiver::getPlugins);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::TestParameterAttributes::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::TestParameterAttributes>(connection, decoder, this, &TestWithLegacyReceiver::testParameterAttributes);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::TemplateTest::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::TemplateTest>(connection, decoder, this, &TestWithLegacyReceiver::templateTest);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::SetVideoLayerID::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::SetVideoLayerID>(connection, decoder, this, &TestWithLegacyReceiver::setVideoLayerID);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::OpaqueTypeSecurityAssertion::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithLegacyReceiver::OpaqueTypeSecurityAssertion>(connection, decoder, this, &TestWithLegacyReceiver::opaqueTypeSecurityAssertion);
         return;
     }
 #if PLATFORM(MAC)
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::DidCreateWebProcessConnection::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::DidCreateWebProcessConnection>(connection, decoder, this, &TestWithLegacyReceiver::didCreateWebProcessConnection);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::InterpretKeyEvent::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithLegacyReceiver::InterpretKeyEvent>(connection, decoder, this, &TestWithLegacyReceiver::interpretKeyEvent);
         return;
     }
 #endif
 #if ENABLE(DEPRECATED_FEATURE)
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::DeprecatedOperation::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::DeprecatedOperation>(connection, decoder, this, &TestWithLegacyReceiver::deprecatedOperation);
         return;
     }
 #endif
 #if ENABLE(FEATURE_FOR_TESTING)
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::ExperimentalOperation::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithLegacyReceiver::ExperimentalOperation>(connection, decoder, this, &TestWithLegacyReceiver::experimentalOperation);
         return;
     }
@@ -176,10 +198,12 @@ void TestWithLegacyReceiver::didReceiveSyncMessage(IPC::Connection& connection, 
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::GetPluginProcessConnection::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithLegacyReceiver::GetPluginProcessConnection>(connection, decoder, replyEncoder, this, &TestWithLegacyReceiver::getPluginProcessConnection);
         return;
     }
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::TestMultipleAttributes::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithLegacyReceiver::TestMultipleAttributes>(connection, decoder, replyEncoder, this, &TestWithLegacyReceiver::testMultipleAttributes);
         return;
     }

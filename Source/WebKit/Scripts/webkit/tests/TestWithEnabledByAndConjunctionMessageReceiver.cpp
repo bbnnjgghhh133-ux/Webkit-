@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "SharedPreferencesForWebProcess.h" // NOLINT
 #include "TestWithEnabledByAndConjunctionMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
@@ -49,6 +50,7 @@ void TestWithEnabledByAndConjunction::didReceiveMessage(IPC::Connection& connect
     }
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithEnabledByAndConjunction::AlwaysEnabled::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithEnabledByAndConjunction::AlwaysEnabled>(connection, decoder, this, &TestWithEnabledByAndConjunction::alwaysEnabled);
         return;
     }

@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithImageDataMessages.h" // NOLINT
 #include <WebCore/ImageData.h> // NOLINT
 #include <wtf/RefCounted.h> // NOLINT
@@ -42,10 +43,12 @@ void TestWithImageData::didReceiveMessage(IPC::Connection& connection, IPC::Deco
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithImageData::SendImageData::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithImageData::SendImageData>(connection, decoder, this, &TestWithImageData::sendImageData);
         return;
     }
     if (decoder.messageName() == Messages::TestWithImageData::ReceiveImageData::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithImageData::ReceiveImageData>(connection, decoder, this, &TestWithImageData::receiveImageData);
         return;
     }

@@ -27,6 +27,7 @@
 
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithSwiftMessages.h" // NOLINT
 
 #if ENABLE(IPC_TESTING_API)
@@ -45,6 +46,7 @@ void TestWithSwiftMessageForwarder::didReceiveMessage(IPC::Connection& connectio
         return;
     }
     if (decoder.messageName() == Messages::TestWithSwift::TestAsyncMessage::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithSwift::TestAsyncMessage>(connection, decoder, target.get(), &TestWithSwift::testAsyncMessage);
         return;
     }
@@ -63,6 +65,7 @@ void TestWithSwiftMessageForwarder::didReceiveSyncMessage(IPC::Connection& conne
         return;
     }
     if (decoder.messageName() == Messages::TestWithSwift::TestSyncMessage::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithSwift::TestSyncMessage>(connection, decoder, replyEncoder, target.get(), &TestWithSwift::testSyncMessage);
         return;
     }

@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "SharedPreferencesForWebProcess.h" // NOLINT
 #include "TestWithValidatorMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
@@ -49,6 +50,7 @@ void TestWithValidator::didReceiveMessage(IPC::Connection& connection, IPC::Deco
     }
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithValidator::AlwaysEnabled::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithValidator::AlwaysEnabled>(connection, decoder, this, &TestWithValidator::alwaysEnabled);
         return;
     }
@@ -58,6 +60,7 @@ void TestWithValidator::didReceiveMessage(IPC::Connection& connection, IPC::Deco
             decoder.markInvalid();
             return;
         }
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithValidator::EnabledIfPassValidation>(connection, decoder, this, &TestWithValidator::enabledIfPassValidation);
         return;
     }
@@ -72,10 +75,12 @@ void TestWithValidator::didReceiveMessage(IPC::Connection& connection, IPC::Deco
             decoder.markInvalid();
             return;
         }
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithValidator::EnabledIfSomeFeatureEnabledAndPassValidation>(connection, decoder, this, &TestWithValidator::enabledIfSomeFeatureEnabledAndPassValidation);
         return;
     }
     if (decoder.messageName() == Messages::TestWithValidator::MessageWithReply::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithValidator::MessageWithReply>(connection, decoder, this, &TestWithValidator::messageWithReply);
         return;
     }

@@ -28,6 +28,7 @@
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
 #include "IPCSemaphore.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithSemaphoreMessages.h" // NOLINT
 
 #if ENABLE(IPC_TESTING_API)
@@ -40,10 +41,12 @@ void TestWithSemaphore::didReceiveMessage(IPC::Connection& connection, IPC::Deco
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithSemaphore::SendSemaphore::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithSemaphore::SendSemaphore>(connection, decoder, this, &TestWithSemaphore::sendSemaphore);
         return;
     }
     if (decoder.messageName() == Messages::TestWithSemaphore::ReceiveSemaphore::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithSemaphore::ReceiveSemaphore>(connection, decoder, this, &TestWithSemaphore::receiveSemaphore);
         return;
     }

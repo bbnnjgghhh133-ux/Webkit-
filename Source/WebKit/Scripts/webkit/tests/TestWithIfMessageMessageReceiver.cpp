@@ -30,6 +30,7 @@
 #endif
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithIfMessageMessages.h" // NOLINT
 #if PLATFORM(COCOA) || PLATFORM(GTK)
 #include <wtf/text/WTFString.h> // NOLINT
@@ -46,12 +47,14 @@ void TestWithIfMessage::didReceiveMessage(IPC::Connection& connection, IPC::Deco
     Ref protectedThis { *this };
 #if PLATFORM(COCOA)
     if (decoder.messageName() == Messages::TestWithIfMessage::LoadURL::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithIfMessage::LoadURL>(connection, decoder, this, &TestWithIfMessage::loadURL);
         return;
     }
 #endif
 #if PLATFORM(GTK)
     if (decoder.messageName() == Messages::TestWithIfMessage::LoadURL::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithIfMessage::LoadURL>(connection, decoder, this, &TestWithIfMessage::loadURL);
         return;
     }

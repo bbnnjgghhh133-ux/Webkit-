@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithStreamBatchedMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
 
@@ -41,6 +42,7 @@ void TestWithStreamBatched::didReceiveStreamMessage(IPC::StreamServerConnection&
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithStreamBatched::SendString::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithStreamBatched::SendString>(connection, decoder, this, &TestWithStreamBatched::sendString);
         return;
     }

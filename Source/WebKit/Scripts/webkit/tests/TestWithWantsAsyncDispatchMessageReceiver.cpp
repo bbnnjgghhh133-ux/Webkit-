@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithWantsAsyncDispatchMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
 
@@ -41,6 +42,7 @@ void TestWithWantsAsyncDispatch::didReceiveMessage(IPC::Connection& connection, 
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithWantsAsyncDispatch::TestMessage::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithWantsAsyncDispatch::TestMessage>(connection, decoder, this, &TestWithWantsAsyncDispatch::testMessage);
         return;
     }
@@ -55,6 +57,7 @@ void TestWithWantsAsyncDispatch::didReceiveSyncMessage(IPC::Connection& connecti
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithWantsAsyncDispatch::TestSyncMessage::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithWantsAsyncDispatch::TestSyncMessage>(connection, decoder, replyEncoder, this, &TestWithWantsAsyncDispatch::testSyncMessage);
         return;
     }
