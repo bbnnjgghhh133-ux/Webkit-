@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "Document.h"
 #include "MainThreadStylePropertyMapReadOnly.h"
 #include <wtf/HashMap.h>
 #include <wtf/text/AtomStringHash.h>

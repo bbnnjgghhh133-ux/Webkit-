@@ -63,6 +63,7 @@
 		00B9318813BA8DBA0035A948 /* XMLDocumentParser.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9318213BA867F0035A948 /* XMLDocumentParser.h */; };
 		00B9318C13BA8DCC0035A948 /* XMLDocumentParserScope.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9318613BA867F0035A948 /* XMLDocumentParserScope.h */; };
 		00C60E3F13D76D7E0092A275 /* MarkupTokenizerInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 00C60E3E13D76D7E0092A275 /* MarkupTokenizerInlines.h */; };
+		00FC4D7BBE7DDE55D679F82C /* JSSVGElementCustom.h in Headers */ = {isa = PBXBuildFile; fileRef = 2CE74AC5BED8BF7AFC5874BC /* JSSVGElementCustom.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		016F380E29AA36A800167F2E /* ApplePayLaterAvailability.h in Headers */ = {isa = PBXBuildFile; fileRef = 016F380D29AA36A200167F2E /* ApplePayLaterAvailability.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		01D22A1F2CFD826C002DC857 /* AsyncNodeDeletionQueue.h in Headers */ = {isa = PBXBuildFile; fileRef = 01D22A1C2CFD73C7002DC857 /* AsyncNodeDeletionQueue.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0208E1832D213D9900BECD3D /* BackForwardFrameItemIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 0208E1822D213D9100BECD3D /* BackForwardFrameItemIdentifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -9937,6 +9938,7 @@
 		2BF6455E2878D75F0072285F /* CompressionStreamEncoder.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = CompressionStreamEncoder.idl; sourceTree = "<group>"; };
 		2BF6455F2878D7600072285F /* CompressionStreamEncoder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CompressionStreamEncoder.cpp; sourceTree = "<group>"; };
 		2BF645602878D7600072285F /* CompressionStream.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = CompressionStream.js; sourceTree = "<group>"; };
+		2CE74AC5BED8BF7AFC5874BC /* JSSVGElementCustom.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = JSSVGElementCustom.h; path = Source/WebCore/bindings/js/JSSVGElementCustom.h; sourceTree = SOURCE_ROOT; };
 		2D0621421DA6398800A7FB26 /* WebKitMediaKeyMessageEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebKitMediaKeyMessageEvent.cpp; sourceTree = "<group>"; };
 		2D0621431DA6398800A7FB26 /* WebKitMediaKeyMessageEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebKitMediaKeyMessageEvent.h; sourceTree = "<group>"; };
 		2D0621471DA63A7900A7FB26 /* WebKitMediaKeyNeededEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebKitMediaKeyNeededEvent.cpp; sourceTree = "<group>"; };
@@ -23824,6 +23826,7 @@
 				034768DFFF38A50411DB9C8B /* Products */,
 				1CDD44660BA9C80000F90147 /* Configurations */,
 				2B1B1C2D2E3A869C00D7D9ED /* SaferCPPExpectations */,
+				2CE74AC5BED8BF7AFC5874BC /* JSSVGElementCustom.h */,
 			);
 			name = WebCore;
 			sourceTree = "<group>";
@@ -31297,6 +31300,7 @@
 				BC98A27C0C0C9950004BEBF7 /* JSStyleSheetCustom.cpp */,
 				AD726FEC16D9F4B9003A4E6D /* JSStyleSheetCustom.h */,
 				07E117061489EBEB00EC5ACE /* JSTextTrackCueCustom.cpp */,
+				00FC4D7BBE7DDE55D679F82C /* JSSVGElementCustom.h */,
 				070334E8145A1F35008D8D45 /* JSTrackCustom.cpp */,
 				07846384145B1B8E00A58DF1 /* JSTrackCustom.h */,
 				516BB7920CE91E6800512F79 /* JSTreeWalkerCustom.cpp */,
@@ -45273,6 +45277,7 @@
 				B2FA3D630AB75A6F000E5AC4 /* JSSVGDefsElement.h in Headers */,
 				B2FA3D650AB75A6F000E5AC4 /* JSSVGDescElement.h in Headers */,
 				B222F69D0AB771B80022EFAD /* JSSVGElement.h in Headers */,
+				00FC4D7BBE7DDE55D679F82C /* JSSVGElementCustom.h in Headers */,
 				8542A7990AE5C94400DF58DF /* JSSVGElementWrapperFactory.h in Headers */,
 				B2FA3D690AB75A6F000E5AC4 /* JSSVGEllipseElement.h in Headers */,
 				B2FA3D6B0AB75A6F000E5AC4 /* JSSVGFEBlendElement.h in Headers */,
