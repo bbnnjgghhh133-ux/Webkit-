@@ -73,7 +73,7 @@ bool PageDebuggerAgent::enabled() const
 
 Inspector::Protocol::ErrorStringOr<std::tuple<Ref<Inspector::Protocol::Runtime::RemoteObject>, std::optional<bool> /* wasThrown */, std::optional<int> /* savedResultIndex */>> PageDebuggerAgent::evaluateOnCallFrame(const Inspector::Protocol::Debugger::CallFrameId& callFrameId, const String& expression, const String& objectGroup, std::optional<bool>&& includeCommandLineAPI, std::optional<bool>&& doNotPauseOnExceptionsAndMuteConsole, std::optional<bool>&& returnByValue, std::optional<bool>&& generatePreview, std::optional<bool>&& saveResult, std::optional<bool>&& emulateUserGesture)
 {
-    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(callFrameId);
+    auto injectedScript = checkedInjectedScriptManager()->injectedScriptForObjectId(callFrameId);
     if (injectedScript.hasNoValue())
         return makeUnexpected("Missing injected script for given callFrameId"_s);
 
@@ -155,9 +155,9 @@ InjectedScript PageDebuggerAgent::injectedScriptForEval(Inspector::Protocol::Err
         return InjectedScript();
 
     if (!executionContextId)
-        return injectedScriptManager().injectedScriptFor(&mainWorldGlobalObject(*localMainFrame));
+        return checkedInjectedScriptManager()->injectedScriptFor(&mainWorldGlobalObject(*localMainFrame));
 
-    InjectedScript injectedScript = injectedScriptManager().injectedScriptForId(*executionContextId);
+    InjectedScript injectedScript = checkedInjectedScriptManager()->injectedScriptForId(*executionContextId);
     if (injectedScript.hasNoValue())
         errorString = "Missing injected script for given executionContextId."_s;
 

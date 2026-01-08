@@ -69,12 +69,13 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WorkerInspectorController);
 
 WorkerInspectorController::WorkerInspectorController(WorkerOrWorkletGlobalScope& globalScope)
     : m_instrumentingAgents(InstrumentingAgents::create(*this))
-    , m_injectedScriptManager(WebInjectedScriptManager::create(*this, WebInjectedScriptHost::create()))
+    , m_injectedScriptManager(makeUniqueRef<WebInjectedScriptManager>(*this, WebInjectedScriptHost::create()))
     , m_frontendRouter(FrontendRouter::create())
     , m_backendDispatcher(BackendDispatcher::create(m_frontendRouter.copyRef()))
     , m_executionStopwatch(Stopwatch::create())
     , m_globalScope(globalScope)
 {
+    WTFLogAlways("#=# WorkerInspectorController::WorkerInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
     ASSERT(globalScope.isContextThread());
 
     auto workerContext = workerAgentContext();
@@ -86,6 +87,7 @@ WorkerInspectorController::WorkerInspectorController(WorkerOrWorkletGlobalScope&
 
 WorkerInspectorController::~WorkerInspectorController()
 {
+    WTFLogAlways("#=# WorkerInspectorController::~WorkerInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
     ASSERT(!m_frontendRouter->hasFrontends());
     ASSERT(!m_forwardingChannel);
 
@@ -195,7 +197,7 @@ WorkerAgentContext WorkerInspectorController::workerAgentContext()
 {
     AgentContext baseContext = {
         *this,
-        m_injectedScriptManager,
+        m_injectedScriptManager.get(),
         m_frontendRouter.get(),
         m_backendDispatcher,
     };

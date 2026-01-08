@@ -34,13 +34,12 @@ namespace WebCore {
 
 class LocalDOMWindow;
 
-// FIXME <https://webkit.org/b/302124>: Make the base class InjectedScriptManager ref-counted instead.
-class WebInjectedScriptManager final : public Inspector::InjectedScriptManager, public RefCounted<WebInjectedScriptManager> {
+class WebInjectedScriptManager final : public Inspector::InjectedScriptManager {
     WTF_MAKE_NONCOPYABLE(WebInjectedScriptManager);
     WTF_MAKE_TZONE_ALLOCATED(WebInjectedScriptManager);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebInjectedScriptManager);
 public:
-    static Ref<WebInjectedScriptManager> create(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&);
-
+    WebInjectedScriptManager(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&);
     ~WebInjectedScriptManager() final;
 
     CommandLineAPIHost* commandLineAPIHost() const { return m_commandLineAPIHost.get(); }
@@ -56,8 +55,6 @@ public:
 
 private:
     bool isWebInjectedScriptManager() const final { return true; }
-
-    WebInjectedScriptManager(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&);
 
     void didCreateInjectedScript(const Inspector::InjectedScript&) final;
 

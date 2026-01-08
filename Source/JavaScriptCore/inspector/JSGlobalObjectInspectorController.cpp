@@ -71,6 +71,7 @@ JSGlobalObjectInspectorController::JSGlobalObjectInspectorController(JSGlobalObj
     , m_frontendRouter(FrontendRouter::create())
     , m_backendDispatcher(BackendDispatcher::create(m_frontendRouter.copyRef()))
 {
+    WTFLogAlways("#=# JSGOInspectorController::JSGOInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
     auto context = jsAgentContext();
 
     auto consoleAgent = makeUniqueRef<InspectorConsoleAgent>(context);
@@ -84,6 +85,7 @@ JSGlobalObjectInspectorController::JSGlobalObjectInspectorController(JSGlobalObj
 
 JSGlobalObjectInspectorController::~JSGlobalObjectInspectorController()
 {
+    WTFLogAlways("#=# JSGOInspectorController::~JSGOInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
 #if ENABLE(INSPECTOR_ALTERNATE_DISPATCHERS)
     if (m_augmentingClient)
         m_augmentingClient->inspectorControllerDestroyed();
@@ -301,7 +303,7 @@ JSAgentContext JSGlobalObjectInspectorController::jsAgentContext()
 {
     AgentContext baseContext = {
         *this,
-        m_injectedScriptManager,
+        m_injectedScriptManager.get(),
         m_frontendRouter.get(),
         m_backendDispatcher
     };
