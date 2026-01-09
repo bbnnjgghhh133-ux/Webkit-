@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018, 2024 Igalia S.L.
+ * Copyright (C) 2018, 2024, 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -29,19 +29,21 @@
 #include "ScrollingCoordinatorCoordinated.h"
 
 #if ENABLE(ASYNC_SCROLLING) && USE(COORDINATED_GRAPHICS)
-#include "ScrollingTreeCoordinated.h"
+#include "WebProcessProxyMessages.h"
+#include <WebCore/ScrollingTreeCoordinated.h>
 
-namespace WebCore {
+namespace WebKit {
 
-Ref<ScrollingCoordinator> ScrollingCoordinator::create(Page* page)
-{
-    return adoptRef(*new ScrollingCoordinatorCoordinated(page));
-}
-
-ScrollingCoordinatorCoordinated::ScrollingCoordinatorCoordinated(Page* page)
-    : ThreadedScrollingCoordinator(page)
+ScrollingCoordinatorCoordinated::ScrollingCoordinatorCoordinated(WebPage* page)
+    : WebCore::ThreadedScrollingCoordinator(page->corePage())
+    , m_destinationID(page->identifier().toUInt64())
+    , m_observerID(DisplayLinkObserverID::generate())
 {
     setScrollingTree(ScrollingTreeCoordinated::create(*this));
+    RefPtr connection = WebProcess::singleton().protectedParentProcessConnection();
+    if (!connection)
+        return;
+    connection->send(Messages::WebPageProxy::SetAnimatedScrollsDisplayLinkObserverID(m_observerID), m_destinationID);
 }
 
 ScrollingCoordinatorCoordinated::~ScrollingCoordinatorCoordinated()
@@ -49,11 +51,24 @@ ScrollingCoordinatorCoordinated::~ScrollingCoordinatorCoordinated()
     ASSERT(!scrollingTree());
 }
 
+void ScrollingCoordinatorCoordinated::pageDestroyed()
+{
+    ThreadedScrollingCoordinator::pageDestroyed();
+}
+
+void ScrollingCoordinatorCoordinated::hasNodeWithAnimatedScrollChanged(bool haveAnimatedScrollingNodes)
+{
+    RefPtr connection = WebProcess::singleton().protectedParentProcessConnection();
+    if (!connection)
+        return;
+    connection->send(Messages::WebPageProxy::SetHasActiveAnimatedScrolls(haveAnimatedScrollingNodes), m_destinationID);
+}
+
 void ScrollingCoordinatorCoordinated::didCompletePlatformRenderingUpdate()
 {
     downcast<ScrollingTreeCoordinated>(scrollingTree())->didCompletePlatformRenderingUpdate();
 }
 
-} // namespace WebCore
+} // namespace WebKit
 
 #endif // ENABLE(ASYNC_SCROLLING) && USE(COORDINATED_GRAPHICS)

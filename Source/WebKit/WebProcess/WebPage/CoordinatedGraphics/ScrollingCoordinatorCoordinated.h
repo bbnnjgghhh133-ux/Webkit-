@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018, 2024 Igalia S.L.
+ * Copyright (C) 2018, 2024, 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -28,19 +28,29 @@
 #pragma once
 
 #if ENABLE(ASYNC_SCROLLING) && USE(COORDINATED_GRAPHICS)
-#include "ThreadedScrollingCoordinator.h"
+#include <WebCore/ThreadedScrollingCoordinator.h>
 
-namespace WebCore {
+namespace WebKit {
 
-class ScrollingCoordinatorCoordinated final : public ThreadedScrollingCoordinator {
+class ScrollingCoordinatorCoordinated final : public WebCore::ThreadedScrollingCoordinator {
 public:
-    explicit ScrollingCoordinatorCoordinated(Page*);
-    virtual ~ScrollingCoordinatorCoordinated();
+    static Ref<ScrollingCoordinatorCoordinated> create(WebPage* page)
+    {
+        return adoptRef(*new ScrollingCoordinatorCoordinated(page));
+    }
 
 private:
+    explicit ScrollingCoordinatorCoordinated(WebPage*);
+    ~ScrollingCoordinatorCoordinated() final;
+
     void didCompletePlatformRenderingUpdate() final;
+    void pageDestroyed() final;
+    void hasNodeWithAnimatedScrollChanged(bool) final;
+
+    uint64_t m_destinationID;
+    DisplayLinkObserverID m_observerID;
 };
 
-} // namespace WebCore
+} // namespace WebKit
 
 #endif // ENABLE(ASYNC_SCROLLING) && USE(COORDINATED_GRAPHICS)

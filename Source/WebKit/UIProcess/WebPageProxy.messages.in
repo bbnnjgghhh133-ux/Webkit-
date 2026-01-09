@@ -68,6 +68,9 @@ messages -> WebPageProxy {
     RunBeforeUnloadConfirmPanel(WebCore::FrameIdentifier frameID, struct WebKit::FrameInfoData frameInfo, String message) -> (bool shouldClose) Synchronous
     PageDidScroll(WebCore::IntPoint scrollPosition)
     SetHasActiveAnimatedScrolls(bool hasActiveAnimatedScrolls)
+#if USE(COORDINATED_GRAPHICS)
+    SetAnimatedScrollsDisplayLinkObserverID(WebKit::DisplayLinkObserverID observerID);
+#endif
 #if ENABLE(MODEL_PROCESS)
     SetHasModelElement(bool hasModelElement)
 #endif

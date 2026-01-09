@@ -99,6 +99,8 @@ protected:
     RefPtr<AsyncScrollingCoordinator> m_scrollingCoordinator;
     mutable Lock m_layerHitTestMutex;
 
+    void hasNodeWithAnimatedScrollChanged(bool) override;
+
 private:
     bool isThreadedScrollingTree() const override { return true; }
     void propagateSynchronousScrollingReasons(const HashSet<ScrollingNodeID>&) WTF_REQUIRES_LOCK(m_treeLock) override;
@@ -114,8 +116,6 @@ private:
     void scheduleDelayedRenderingUpdateDetectionTimer(Seconds) WTF_REQUIRES_LOCK(m_treeLock);
     void delayedRenderingUpdateDetectionTimerFired();
 
-    void hasNodeWithAnimatedScrollChanged(bool) final;
-    
     bool isScrollingSynchronizedWithMainThread() final WTF_REQUIRES_LOCK(m_treeLock);
 
     void receivedWheelEventWithPhases(PlatformWheelEventPhase, PlatformWheelEventPhase) final;

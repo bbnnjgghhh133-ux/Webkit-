@@ -9686,6 +9686,15 @@ void WebPageProxy::pageDidScroll(const WebCore::IntPoint& scrollPosition)
 
 void WebPageProxy::setHasActiveAnimatedScrolls(bool isRunning)
 {
+#if USE(COORDINATED_GRAPHICS)
+    RELEASE_ASSERT(m_animatedScrollsDisplayLinkObserverID);
+    // Observing display link for the async scrolling.
+    if (isRunning)
+        protectedLegacyMainFrameProcess()->startDisplayLink(*m_animatedScrollsDisplayLinkObserverID, m_displayID.value_or(0), FullSpeedFramesPerSecond);
+    else
+        protectedLegacyMainFrameProcess()->stopDisplayLink(*m_animatedScrollsDisplayLinkObserverID, m_displayID.value_or(0));
+#endif
+
     m_hasActiveAnimatedScroll = isRunning;
 #if HAVE(DISPLAY_LINK)
     updateDisplayLinkFrequency();

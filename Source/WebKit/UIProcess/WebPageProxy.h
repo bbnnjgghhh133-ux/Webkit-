@@ -41,6 +41,10 @@
 #include <wtf/UniqueRef.h>
 #include <wtf/WeakHashSet.h>
 
+#if HAVE(DISPLAY_LINK)
+#include "DisplayLinkObserverID.h"
+#endif
+
 namespace API {
 class Attachment;
 class ContentWorld;
@@ -1054,6 +1058,10 @@ public:
     void setNeedsScrollGeometryUpdates(bool);
 
     void setHasActiveAnimatedScrolls(bool isRunning);
+
+#if USE(COORDINATED_GRAPHICS)
+    void setAnimatedScrollsDisplayLinkObserverID(DisplayLinkObserverID id) { m_animatedScrollsDisplayLinkObserverID = id; }
+#endif
 
 #if ENABLE(MODEL_PROCESS)
     bool hasModelElement() const { return m_hasModelElement; }
@@ -4092,6 +4100,10 @@ private:
 
 #if HAVE(AUDIT_TOKEN)
     std::optional<audit_token_t> m_presentingApplicationAuditToken;
+#endif
+
+#if USE(COORDINATED_GRAPHICS)
+    std::optional<DisplayLinkObserverID> m_animatedScrollsDisplayLinkObserverID;
 #endif
 
     const Ref<AboutSchemeHandler> m_aboutSchemeHandler;
