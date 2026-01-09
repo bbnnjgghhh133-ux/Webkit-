@@ -1,0 +1,8 @@
+
+
+--------
+Frame: '<!--frame1-->'
+--------
+Received cancelable event touchstart at 50, 50
+Received cancelable event touchend
+Done
