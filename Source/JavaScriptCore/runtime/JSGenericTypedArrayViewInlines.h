@@ -303,14 +303,30 @@ bool JSGenericTypedArrayView<Adaptor>::setFromTypedArray(JSGlobalObject* globalO
         return true;
     };
 
+    auto* dst = typedVector() + offset;
+    auto* src = std::bit_cast<typename Adaptor::Type*>(object->vector()) + objectOffset;
+    // If the destination and source arrays overlap in the same ArrayBuffer
+    // and the copy direction is left-to-right (forward), using memmove
+    // in memmoveFastPath can result in incorrect behavior for TypedArrays.
+    bool isPotentiallyOverlapped = hasArrayBuffer()
+        && object->hasArrayBuffer()
+        && src < dst
+        && existingBuffer() == object->butterfly()->indexingHeader()->arrayBuffer()
+        && JSC::elementSize(Adaptor::typeValue) == JSC::elementSize(object->type())
+        && type == CopyType::LeftToRight;
     TypedArrayType typedArrayType = JSC::typedArrayType(object->type());
-    if (typedArrayType == Adaptor::typeValue)
+    if (typedArrayType == Adaptor::typeValue && !isPotentiallyOverlapped)
         return memmoveFastPath(jsCast<JSArrayBufferView*>(object));
 
-    if (isSomeUint8(typedArrayType) && isSomeUint8(Adaptor::typeValue))
+    if (isSomeUint8(typedArrayType) && isSomeUint8(Adaptor::typeValue) && !isPotentiallyOverlapped)
         return memmoveFastPath(jsCast<JSArrayBufferView*>(object));
 
-    if (isInt(Adaptor::typeValue) && isInt(typedArrayType) && !isClamped(Adaptor::typeValue) && JSC::elementSize(Adaptor::typeValue) == JSC::elementSize(typedArrayType))
+    if (isInt(Adaptor::typeValue)
+        && isInt(typedArrayType)
+        && !isClamped(Adaptor::typeValue)
+        && JSC::elementSize(Adaptor::typeValue) == JSC::elementSize(typedArrayType)
+        && !isPotentiallyOverlapped
+    )
         return memmoveFastPath(jsCast<JSArrayBufferView*>(object));
 
     switch (typedArrayType) {
