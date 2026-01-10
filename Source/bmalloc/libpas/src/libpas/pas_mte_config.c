@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Apple Inc. All rights reserved.
+ * Copyright (c) 2025-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -108,37 +108,41 @@ static bool get_value_if_available(unsigned* valuePtr, const char* var)
 
 static void pas_mte_do_initialization(void)
 {
-    uint8_t* enabled_byte = &PAS_MTE_CONFIG_BYTE(PAS_MTE_ENABLE_FLAG);
-    uint8_t* mode_byte = &PAS_MTE_CONFIG_BYTE(PAS_MTE_MODE_BITS);
-    uint8_t* medium_byte = &PAS_MTE_CONFIG_BYTE(PAS_MTE_MEDIUM_TAGGING_ENABLE_FLAG);
-    uint8_t* lockdown_mode_byte = &PAS_MTE_CONFIG_BYTE(PAS_MTE_LOCKDOWN_MODE_FLAG);
-    uint8_t* hardened_byte = &PAS_MTE_CONFIG_BYTE(PAS_MTE_HARDENED_FLAG);
+    pas_runtime_config* config = PAS_RUNTIME_CONFIG_PTR;
 
     struct proc_bsdinfo info;
     int rc = proc_pidinfo(getpid(), PROC_PIDTBSDINFO, 0, &info, sizeof(info));
     if (rc == sizeof(info) && info.pbi_flags & PAS_MTE_PROC_FLAG_SEC_ENABLED)
-        *enabled_byte = 1;
+        config->enabled = 1;
 
     if (is_env_true("JSC_useAllocationProfiling") || is_env_true("MTE_overrideEnablementForJavaScriptCore")) {
         PAS_ASSERT(!(is_env_false("JSC_useAllocationProfiling") || is_env_false("MTE_overrideEnablementForJavaScriptCore")));
-        *enabled_byte = 1;
+        config->enabled = 1;
     }
     if (is_env_false("JSC_useAllocationProfiling") || is_env_false("MTE_overrideEnablementForJavaScriptCore"))
-        *enabled_byte = 0;
+        config->enabled = 0;
 
-    if (!*enabled_byte)
+    if (!config->enabled)
         return;
 
     uint64_t ldmState = 0;
     size_t sysCtlLen = sizeof(ldmState);
     if (sysctlbyname("security.mac.lockdown_mode_state", &ldmState, &sysCtlLen, NULL, 0) >= 0 && ldmState == 1)
-        *lockdown_mode_byte = 1;
+        config->lockdown_mode = 1;
     else
-        *lockdown_mode_byte = 0;
+        config->lockdown_mode = 0;
 
     unsigned mode = 0;
-    if (get_value_if_available(&mode, "JSC_allocationProfilingMode"))
-        *mode_byte = (uint8_t)(mode & 0xFF);
+    if (get_value_if_available(&mode, "JSC_allocationProfilingMode")) {
+        uint8_t mode_byte = (uint8_t)(mode & 0xFF);
+        config->mode_bits.retag_on_scavenge = (mode_byte >> 0) & 1;
+        config->mode_bits.log_on_tag = (mode_byte >> 1) & 1;
+        config->mode_bits.log_on_purify = (mode_byte >> 2) & 1;
+        config->mode_bits.log_page_alloc = (mode_byte >> 3) & 1;
+        config->mode_bits.zero_tag_all = (mode_byte >> 4) & 1;
+        config->mode_bits.adjacent_tag_exclusion = (mode_byte >> 5) & 1;
+        config->mode_bits.assert_adjacent_tags_are_disjoint = (mode_byte >> 6) & 1;
+    }
 
     const char* name = getprogname();
     bool isWebContentProcess = !strncmp(name, "com.apple.WebKit.WebContent", 27) || !strncmp(name, "jsc", 3);
@@ -155,7 +159,7 @@ static void pas_mte_do_initialization(void)
     // Debug option to unconditionally override the tagging rate.
     get_value_if_available(&taggingRate, "MTE_taggingRate");
 
-    PAS_MTE_CONFIG_BYTE(PAS_MTE_TAGGING_RATE) = taggingRate;
+    config->tagging_rate = taggingRate;
 
     if (isWebContentProcess) {
         // For a variety of reasons, a full MTE implementation in the WebContent process is not generally practical.
@@ -165,24 +169,24 @@ static void pas_mte_do_initialization(void)
 
         bool wcp_is_hardened = false;
         bool isEnhancedSecurityWebContentProcess = !strncmp(name, "com.apple.WebKit.WebContent.EnhancedSecurity", 44);
-        if (*lockdown_mode_byte || isEnhancedSecurityWebContentProcess)
+        if (config->lockdown_mode || isEnhancedSecurityWebContentProcess)
             wcp_is_hardened = true;
 
         if (wcp_is_hardened) {
-            *medium_byte = 1;
-            *enabled_byte = 1;
-            *hardened_byte = 1;
+            config->medium_tagging_enabled = 1;
+            config->enabled = 1;
+            config->hardened = 1;
 
             pas_mte_force_nontaggable_user_allocations_into_large_heap();
         } else {
-            *medium_byte = 0;
+            config->medium_tagging_enabled = 0;
 #if !PAS_USE_MTE_IN_WEBCONTENT
             // Disable tagging in libpas by default in WebContent process
-            *enabled_byte = 0;
+            config->enabled = 0;
 #else
-            *enabled_byte = 1;
+            config->enabled = 1;
 #endif
-            *hardened_byte = 0;
+            config->hardened = 0;
             // FIXME: rdar://159974195
             bmalloc_common_primitive_heap.is_non_compact_heap = false;
         }
@@ -190,39 +194,50 @@ static void pas_mte_do_initialization(void)
 #ifndef NDEBUG
         if (is_env_true("MTE_disableForWebContent")) {
             PAS_ASSERT(!is_env_true("MTE_overrideEnablementForWebContent"));
-            *enabled_byte = 0;
-            *medium_byte = 0;
+            config->enabled = 0;
+            config->medium_tagging_enabled = 0;
         }
 #endif
         if (is_env_true("MTE_overrideEnablementForWebContent")) {
-            *enabled_byte = 1;
-            *medium_byte = 1;
+            config->enabled = 1;
+            config->medium_tagging_enabled = 1;
         } else if (is_env_false("MTE_overrideEnablementForWebContent")) {
-            *enabled_byte = 0;
-            *medium_byte = 0;
+            config->enabled = 0;
+            config->medium_tagging_enabled = 0;
         }
     } else {
-        *medium_byte = 1; // Tag libpas medium objects in privileged processes
-        *hardened_byte = 1;
+        config->medium_tagging_enabled = 1; // Tag libpas medium objects in privileged processes
+        config->hardened = 1;
     }
 }
 
 static bool pas_mte_is_enabled(void)
 {
-    const uint8_t* enabledByte = ((const uint8_t*)(g_config + 2));
+    const pas_runtime_config* config = PAS_RUNTIME_CONFIG_PTR;
     struct proc_bsdinfo info;
     int rc = proc_pidinfo(getpid(), PROC_PIDTBSDINFO, 0, &info, sizeof(info));
-    return (rc == sizeof(info) && (info.pbi_flags & PAS_MTE_PROC_FLAG_SEC_ENABLED) && !!*enabledByte);
+    return (rc == sizeof(info) && (info.pbi_flags & PAS_MTE_PROC_FLAG_SEC_ENABLED) && config->enabled);
 }
 
 static void pas_mte_get_config_bytes(uint8_t (*bytes_out)[6])
 {
-    (*bytes_out)[0] = PAS_MTE_CONFIG_BYTE(PAS_MTE_ENABLE_FLAG);
-    (*bytes_out)[1] = PAS_MTE_CONFIG_BYTE(PAS_MTE_MODE_BITS);
-    (*bytes_out)[2] = PAS_MTE_CONFIG_BYTE(PAS_MTE_TAGGING_RATE);
-    (*bytes_out)[3] = PAS_MTE_CONFIG_BYTE(PAS_MTE_MEDIUM_TAGGING_ENABLE_FLAG);
-    (*bytes_out)[4] = PAS_MTE_CONFIG_BYTE(PAS_MTE_LOCKDOWN_MODE_FLAG);
-    (*bytes_out)[5] = PAS_MTE_CONFIG_BYTE(PAS_MTE_HARDENED_FLAG);
+    const pas_runtime_config* config = PAS_RUNTIME_CONFIG_PTR;
+
+    (*bytes_out)[0] = config->enabled;
+
+    // Pack mode bits into a single byte
+    (*bytes_out)[1] = (config->mode_bits.retag_on_scavenge << 0) |
+                      (config->mode_bits.log_on_tag << 1) |
+                      (config->mode_bits.log_on_purify << 2) |
+                      (config->mode_bits.log_page_alloc << 3) |
+                      (config->mode_bits.zero_tag_all << 4) |
+                      (config->mode_bits.adjacent_tag_exclusion << 5) |
+                      (config->mode_bits.assert_adjacent_tags_are_disjoint << 6);
+
+    (*bytes_out)[2] = config->tagging_rate;
+    (*bytes_out)[3] = config->medium_tagging_enabled;
+    (*bytes_out)[4] = config->lockdown_mode;
+    (*bytes_out)[5] = config->hardened;
 }
 
 #else // !PAS_ENABLE_MTE
