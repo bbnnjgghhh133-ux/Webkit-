@@ -1438,6 +1438,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/MutationObserver.h
     dom/MutationObserverOptions.h
     dom/NameNodeList.h
+    dom/NameValidation.h
     dom/NamedNodeMap.h
     dom/NativeNodeFilter.h
     dom/Node.h
