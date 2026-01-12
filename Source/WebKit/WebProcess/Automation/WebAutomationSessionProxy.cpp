@@ -36,6 +36,7 @@
 #include "WebFrame.h"
 #include "WebImage.h"
 #include "WebPage.h"
+#include "WebPageProxyMessages.h"
 #include "WebProcess.h"
 #include <JavaScriptCore/APICast.h>
 #include <JavaScriptCore/ConsoleMessage.h>
@@ -43,6 +44,7 @@
 #include <JavaScriptCore/JSObject.h>
 #include <JavaScriptCore/JSStringRefPrivate.h>
 #include <JavaScriptCore/OpaqueJSString.h>
+#include <JavaScriptCore/SourceTaintedOrigin.h>
 #include <WebCore/AXObjectCache.h>
 #include <WebCore/AccessibilityObject.h>
 #include <WebCore/ContainerNodeInlines.h>
@@ -70,6 +72,7 @@
 #include <WebCore/LocalFrameInlines.h>
 #include <WebCore/LocalFrameView.h>
 #include <WebCore/RenderElement.h>
+#include <WebCore/ScriptController.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/UUID.h>
@@ -1093,6 +1096,55 @@ void WebAutomationSessionProxy::deleteCookie(WebCore::PageIdentifier pageID, std
 void WebAutomationSessionProxy::addMessageToConsole(const JSC::MessageSource& source, const JSC::MessageLevel& level, const String& messageText, const JSC::MessageType& type, const WallTime& timestamp)
 {
     WebProcess::singleton().protectedParentProcessConnection()->send(Messages::WebAutomationSession::LogEntryAdded(source, level, messageText, type, timestamp), 0);
+}
+
+void WebAutomationSessionProxy::scriptRealmCreated(WebCore::FrameIdentifier frameID, const String& origin)
+{
+    WeakPtr frame = WebProcess::singleton().webFrame(frameID);
+    if (!frame)
+        return;
+
+    RefPtr<WebPage> page = frame->page();
+    if (!page)
+        return;
+
+    // Send to the specific WebPageProxy instance and wait for the UIProcess to handle it.
+    WebProcess::singleton().protectedParentProcessConnection()->sendWithAsyncReply(
+        Messages::WebPageProxy::ScriptRealmWasCreated(frameID, origin),
+        [] { },
+        page->identifier().toUInt64());
+}
+
+void WebAutomationSessionProxy::scriptRealmDestroyed(WebCore::FrameIdentifier frameID)
+{
+    // Get the page that owns this frame
+    WeakPtr frame = WebProcess::singleton().webFrame(frameID);
+    if (!frame)
+        return;
+
+    RefPtr<WebPage> page = frame->page();
+    if (!page)
+        return;
+
+    WebProcess::singleton().protectedParentProcessConnection()->sendWithAsyncReply(
+        Messages::WebPageProxy::ScriptRealmWasDestroyed(frameID),
+        [] { },
+        page->identifier().toUInt64());
+}
+
+void WebAutomationSessionProxy::ensureRealmForInitialEmptyDocument(WebCore::PageIdentifier pageID)
+{
+    RefPtr page = WebProcess::singleton().webPage(pageID);
+    if (!page)
+        return;
+
+    RefPtr frame = &page->mainWebFrame();
+    RefPtr coreFrame = frame->coreLocalFrame();
+    if (!coreFrame)
+        return;
+
+    // Force creation of JSWindowProxy for the normal world via ScriptController.
+    coreFrame->checkedScript()->executeScriptIgnoringException("0"_s, JSC::SourceTaintedOrigin::Untainted);
 }
 #endif
 

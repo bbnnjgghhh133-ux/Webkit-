@@ -74,6 +74,28 @@ void AutomationInstrumentation::addMessageToConsole(const std::unique_ptr<Consol
     });
 }
 
+void AutomationInstrumentation::scriptRealmCreated(FrameIdentifier frameID, const String& origin)
+{
+    if (!automationClient()) [[likely]]
+        return;
+
+    WTF::ensureOnMainThread([frameID, origin = origin.isolatedCopy()] {
+        if (RefPtr client = automationClient().get())
+            client->scriptRealmCreated(frameID, origin);
+    });
+}
+
+void AutomationInstrumentation::scriptRealmDestroyed(FrameIdentifier frameID)
+{
+    if (!automationClient()) [[likely]]
+        return;
+
+    WTF::ensureOnMainThread([frameID] {
+        if (RefPtr client = automationClient().get())
+            client->scriptRealmDestroyed(frameID);
+    });
+}
+
 } // namespace WebCore
 
 #endif
