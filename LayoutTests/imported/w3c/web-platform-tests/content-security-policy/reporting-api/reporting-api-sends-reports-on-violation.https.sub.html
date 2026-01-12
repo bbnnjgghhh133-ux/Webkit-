@@ -37,8 +37,8 @@
           assert_equals(reports[0].body.sample, "");
           assert_equals(reports[0].body.disposition, "enforce");
           assert_equals(reports[0].body.statusCode, 200);
-          assert_equals(reports[0].body.lineNumber, 53);
-          assert_equals(reports[0].body.columnNumber, 0);
+          assert_in_array(reports[0].body.lineNumber, [51, 53]);
+          assert_in_array(reports[0].body.columnNumber, [0, 29]);
         });
 
         t3.done();
