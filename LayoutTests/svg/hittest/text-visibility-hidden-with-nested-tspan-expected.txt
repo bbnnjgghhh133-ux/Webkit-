@@ -1,0 +1,4 @@
+MM
+
+PASS elementFromPoint(...) on visibility=hidden <svg:text> with visible descendants
+
