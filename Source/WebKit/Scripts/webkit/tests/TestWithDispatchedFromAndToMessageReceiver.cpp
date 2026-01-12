@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithDispatchedFromAndToMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
 
@@ -41,6 +42,7 @@ void TestWithDispatchedFromAndTo::didReceiveMessage(IPC::Connection& connection,
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithDispatchedFromAndTo::AlwaysEnabled::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithDispatchedFromAndTo::AlwaysEnabled>(connection, decoder, this, &TestWithDispatchedFromAndTo::alwaysEnabled);
         return;
     }

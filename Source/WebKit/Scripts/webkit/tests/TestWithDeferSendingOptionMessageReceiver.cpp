@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "SharedPreferencesForWebProcess.h" // NOLINT
 #include "TestWithDeferSendingOptionMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
@@ -49,18 +50,22 @@ void TestWithDeferSendingOption::didReceiveMessage(IPC::Connection& connection, 
     }
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithDeferSendingOption::NoOptions::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithDeferSendingOption::NoOptions>(connection, decoder, this, &TestWithDeferSendingOption::noOptions);
         return;
     }
     if (decoder.messageName() == Messages::TestWithDeferSendingOption::NoIndices::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithDeferSendingOption::NoIndices>(connection, decoder, this, &TestWithDeferSendingOption::noIndices);
         return;
     }
     if (decoder.messageName() == Messages::TestWithDeferSendingOption::OneIndex::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithDeferSendingOption::OneIndex>(connection, decoder, this, &TestWithDeferSendingOption::oneIndex);
         return;
     }
     if (decoder.messageName() == Messages::TestWithDeferSendingOption::MultipleIndices::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithDeferSendingOption::MultipleIndices>(connection, decoder, this, &TestWithDeferSendingOption::multipleIndices);
         return;
     }

@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestClassName.h" // NOLINT
 #if ENABLE(TEST_FEATURE)
 #include "TestTwoStateEnum.h" // NOLINT
@@ -46,23 +47,28 @@ void TestWithSuperclass::didReceiveMessage(IPC::Connection& connection, IPC::Dec
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithSuperclass::LoadURL::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithSuperclass::LoadURL>(connection, decoder, this, &TestWithSuperclass::loadURL);
         return;
     }
 #if ENABLE(TEST_FEATURE)
     if (decoder.messageName() == Messages::TestWithSuperclass::TestAsyncMessage::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithSuperclass::TestAsyncMessage>(connection, decoder, this, &TestWithSuperclass::testAsyncMessage);
         return;
     }
     if (decoder.messageName() == Messages::TestWithSuperclass::TestAsyncMessageWithNoArguments::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithSuperclass::TestAsyncMessageWithNoArguments>(connection, decoder, this, &TestWithSuperclass::testAsyncMessageWithNoArguments);
         return;
     }
     if (decoder.messageName() == Messages::TestWithSuperclass::TestAsyncMessageWithMultipleArguments::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithSuperclass::TestAsyncMessageWithMultipleArguments>(connection, decoder, this, &TestWithSuperclass::testAsyncMessageWithMultipleArguments);
         return;
     }
     if (decoder.messageName() == Messages::TestWithSuperclass::TestAsyncMessageWithConnection::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithSuperclass::TestAsyncMessageWithConnection>(connection, decoder, this, &TestWithSuperclass::testAsyncMessageWithConnection);
         return;
     }
@@ -74,10 +80,12 @@ void TestWithSuperclass::didReceiveSyncMessage(IPC::Connection& connection, IPC:
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithSuperclass::TestSyncMessage::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithSuperclass::TestSyncMessage>(connection, decoder, replyEncoder, this, &TestWithSuperclass::testSyncMessage);
         return;
     }
     if (decoder.messageName() == Messages::TestWithSuperclass::TestSynchronousMessage::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithSuperclass::TestSynchronousMessage>(connection, decoder, replyEncoder, this, &TestWithSuperclass::testSynchronousMessage);
         return;
     }

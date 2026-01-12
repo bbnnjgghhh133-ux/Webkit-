@@ -27,6 +27,7 @@
 
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "StreamConnectionBuffer.h" // NOLINT
 #include "TestWithStreamBufferMessages.h" // NOLINT
 
@@ -40,6 +41,7 @@ void TestWithStreamBuffer::didReceiveMessage(IPC::Connection& connection, IPC::D
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithStreamBuffer::SendStreamBuffer::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithStreamBuffer::SendStreamBuffer>(connection, decoder, this, &TestWithStreamBuffer::sendStreamBuffer);
         return;
     }

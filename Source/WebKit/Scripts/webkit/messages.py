@@ -945,11 +945,13 @@ def async_message_statement(receiver, message):
             result.append('            decoder.markInvalid();\n')
             result.append('            return;\n')
             result.append('        }\n')
+        result.append('        WebKit::messageNameRingBuffer().add(decoder.messageName());\n')
         result.append('        IPC::%s<Messages::%s::%s>(%s%s);\n' % (dispatch_function, receiver.name, message.name, connection, ', '.join(dispatch_function_args)))
         result.append('        return;\n')
         result.append('    }\n')
     else:
         result.append('    if (decoder.messageName() == Messages::%s::%s::name()) {\n' % (receiver.name, message.name))
+        result.append('        WebKit::messageNameRingBuffer().add(decoder.messageName());\n')
         result.append('        IPC::%s<Messages::%s::%s>(%s%s);\n' % (dispatch_function, receiver.name, message.name, connection, ', '.join(dispatch_function_args)))
         result.append('        return;\n')
         result.append('    }\n')
@@ -985,6 +987,7 @@ def sync_message_statement(receiver, message):
         result.append('    if (decoder.messageName() == Messages::%s::%s::name() && %s) {\n' % (receiver.name, message.name, runtime_enablement))
     else:
         result.append('    if (decoder.messageName() == Messages::%s::%s::name()) {\n' % (receiver.name, message.name))
+    result.append('        WebKit::messageNameRingBuffer().add(decoder.messageName());\n')
     result.append('        IPC::%s<Messages::%s::%s>(connection, decoder%s, %s, &%s);\n' % (dispatch_function, receiver.name, message.name, maybe_reply_encoder, target_name, handler_function(receiver, message)))
     result.append('        return;\n')
     result.append('    }\n')
@@ -1749,6 +1752,7 @@ def generate_message_handler(receiver):
         '"%s"' % messages_header_filename(receiver): [None],
         '"HandleMessage.h"': [None],
         '"Decoder.h"': [None],
+        '"MessageNameRingBuffer.h"': [None],
     }
 
     classname = receiver.name

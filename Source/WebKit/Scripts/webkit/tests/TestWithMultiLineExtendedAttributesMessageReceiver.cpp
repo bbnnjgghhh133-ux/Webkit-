@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "SharedPreferencesForWebProcess.h" // NOLINT
 #include "TestWithMultiLineExtendedAttributesMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
@@ -49,6 +50,7 @@ void TestWithMultiLineExtendedAttributes::didReceiveMessage(IPC::Connection& con
     }
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithMultiLineExtendedAttributes::AlwaysEnabled::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithMultiLineExtendedAttributes::AlwaysEnabled>(connection, decoder, this, &TestWithMultiLineExtendedAttributes::alwaysEnabled);
         return;
     }

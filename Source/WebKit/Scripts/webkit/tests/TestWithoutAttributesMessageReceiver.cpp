@@ -36,6 +36,7 @@
 #include "GestureTypes.h" // NOLINT
 #endif
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "Plugin.h" // NOLINT
 #include "TestWithoutAttributesMessages.h" // NOLINT
 #include "WebPreferencesStore.h" // NOLINT
@@ -68,99 +69,120 @@ void TestWithoutAttributes::didReceiveMessage(IPC::Connection& connection, IPC::
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithoutAttributes::LoadURL::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::LoadURL>(connection, decoder, this, &TestWithoutAttributes::loadURL);
         return;
     }
 #if ENABLE(TOUCH_EVENTS)
     if (decoder.messageName() == Messages::TestWithoutAttributes::LoadSomething::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::LoadSomething>(connection, decoder, this, &TestWithoutAttributes::loadSomething);
         return;
     }
 #endif
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION || SOME_OTHER_MESSAGE_CONDITION))
     if (decoder.messageName() == Messages::TestWithoutAttributes::TouchEvent::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::TouchEvent>(connection, decoder, this, &TestWithoutAttributes::touchEvent);
         return;
     }
 #endif
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION && SOME_OTHER_MESSAGE_CONDITION))
     if (decoder.messageName() == Messages::TestWithoutAttributes::AddEvent::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::AddEvent>(connection, decoder, this, &TestWithoutAttributes::addEvent);
         return;
     }
 #endif
 #if ENABLE(TOUCH_EVENTS)
     if (decoder.messageName() == Messages::TestWithoutAttributes::LoadSomethingElse::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::LoadSomethingElse>(connection, decoder, this, &TestWithoutAttributes::loadSomethingElse);
         return;
     }
 #endif
     if (decoder.messageName() == Messages::TestWithoutAttributes::DidReceivePolicyDecision::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::DidReceivePolicyDecision>(connection, decoder, this, &TestWithoutAttributes::didReceivePolicyDecision);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::Close::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::Close>(connection, decoder, this, &TestWithoutAttributes::close);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::PreferencesDidChange::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::PreferencesDidChange>(connection, decoder, this, &TestWithoutAttributes::preferencesDidChange);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::SendDoubleAndFloat::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::SendDoubleAndFloat>(connection, decoder, this, &TestWithoutAttributes::sendDoubleAndFloat);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::SendInts::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::SendInts>(connection, decoder, this, &TestWithoutAttributes::sendInts);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::CreatePlugin::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithoutAttributes::CreatePlugin>(connection, decoder, this, &TestWithoutAttributes::createPlugin);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::RunJavaScriptAlert::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithoutAttributes::RunJavaScriptAlert>(connection, decoder, this, &TestWithoutAttributes::runJavaScriptAlert);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::GetPlugins::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithoutAttributes::GetPlugins>(connection, decoder, this, &TestWithoutAttributes::getPlugins);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::TestParameterAttributes::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::TestParameterAttributes>(connection, decoder, this, &TestWithoutAttributes::testParameterAttributes);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::TemplateTest::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::TemplateTest>(connection, decoder, this, &TestWithoutAttributes::templateTest);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::SetVideoLayerID::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::SetVideoLayerID>(connection, decoder, this, &TestWithoutAttributes::setVideoLayerID);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::OpaqueTypeSecurityAssertion::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithoutAttributes::OpaqueTypeSecurityAssertion>(connection, decoder, this, &TestWithoutAttributes::opaqueTypeSecurityAssertion);
         return;
     }
 #if PLATFORM(MAC)
     if (decoder.messageName() == Messages::TestWithoutAttributes::DidCreateWebProcessConnection::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::DidCreateWebProcessConnection>(connection, decoder, this, &TestWithoutAttributes::didCreateWebProcessConnection);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::InterpretKeyEvent::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageAsync<Messages::TestWithoutAttributes::InterpretKeyEvent>(connection, decoder, this, &TestWithoutAttributes::interpretKeyEvent);
         return;
     }
 #endif
 #if ENABLE(DEPRECATED_FEATURE)
     if (decoder.messageName() == Messages::TestWithoutAttributes::DeprecatedOperation::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::DeprecatedOperation>(connection, decoder, this, &TestWithoutAttributes::deprecatedOperation);
         return;
     }
 #endif
 #if ENABLE(FEATURE_FOR_TESTING)
     if (decoder.messageName() == Messages::TestWithoutAttributes::ExperimentalOperation::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithoutAttributes::ExperimentalOperation>(connection, decoder, this, &TestWithoutAttributes::experimentalOperation);
         return;
     }
@@ -176,10 +198,12 @@ void TestWithoutAttributes::didReceiveSyncMessage(IPC::Connection& connection, I
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithoutAttributes::GetPluginProcessConnection::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithoutAttributes::GetPluginProcessConnection>(connection, decoder, replyEncoder, this, &TestWithoutAttributes::getPluginProcessConnection);
         return;
     }
     if (decoder.messageName() == Messages::TestWithoutAttributes::TestMultipleAttributes::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessageSynchronous<Messages::TestWithoutAttributes::TestMultipleAttributes>(connection, decoder, replyEncoder, this, &TestWithoutAttributes::testMultipleAttributes);
         return;
     }

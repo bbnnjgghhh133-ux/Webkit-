@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "TestWithSpanOfConstMessages.h" // NOLINT
 #include <WebCore/FloatSegment.h> // NOLINT
 #include <span> // NOLINT
@@ -42,10 +43,12 @@ void TestWithSpanOfConst::didReceiveMessage(IPC::Connection& connection, IPC::De
 {
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithSpanOfConst::TestSpanOfConstFloat::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithSpanOfConst::TestSpanOfConstFloat>(connection, decoder, this, &TestWithSpanOfConst::testSpanOfConstFloat);
         return;
     }
     if (decoder.messageName() == Messages::TestWithSpanOfConst::TestSpanOfConstFloatSegments::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithSpanOfConst::TestSpanOfConstFloatSegments>(connection, decoder, this, &TestWithSpanOfConst::testSpanOfConstFloatSegments);
         return;
     }

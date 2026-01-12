@@ -28,6 +28,7 @@
 #include "ArgumentCoders.h" // NOLINT
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
+#include "MessageNameRingBuffer.h" // NOLINT
 #include "SharedPreferencesForWebProcess.h" // NOLINT
 #include "TestWithEnabledByMessages.h" // NOLINT
 #include <wtf/text/WTFString.h> // NOLINT
@@ -44,6 +45,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
     UNUSED_VARIABLE(sharedPreferences);
     Ref protectedThis { *this };
     if (decoder.messageName() == Messages::TestWithEnabledBy::AlwaysEnabled::name()) {
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithEnabledBy::AlwaysEnabled>(connection, decoder, this, &TestWithEnabledBy::alwaysEnabled);
         return;
     }
@@ -53,6 +55,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
             decoder.markInvalid();
             return;
         }
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithEnabledBy::ConditionallyEnabled>(connection, decoder, this, &TestWithEnabledBy::conditionallyEnabled);
         return;
     }
@@ -62,6 +65,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
             decoder.markInvalid();
             return;
         }
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithEnabledBy::ConditionallyEnabledAnd>(connection, decoder, this, &TestWithEnabledBy::conditionallyEnabledAnd);
         return;
     }
@@ -71,6 +75,7 @@ void TestWithEnabledBy::didReceiveMessage(IPC::Connection& connection, IPC::Deco
             decoder.markInvalid();
             return;
         }
+        WebKit::messageNameRingBuffer().add(decoder.messageName());
         IPC::handleMessage<Messages::TestWithEnabledBy::ConditionallyEnabledOr>(connection, decoder, this, &TestWithEnabledBy::conditionallyEnabledOr);
         return;
     }
