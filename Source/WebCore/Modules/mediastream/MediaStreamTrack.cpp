@@ -622,7 +622,7 @@ void MediaStreamTrack::suspend(ReasonForSuspension reason)
 
 bool MediaStreamTrack::virtualHasPendingActivity() const
 {
-    return !m_ended && hasEventListeners();
+    return !m_ended && (hasEventListeners() || m_keeper.get());
 }
 
 #if ENABLE(WEB_AUDIO)
@@ -684,6 +684,17 @@ RefPtr<MediaSessionManagerInterface> MediaStreamTrack::mediaSessionManager() con
 ScriptExecutionContext* MediaStreamTrack::scriptExecutionContext() const
 {
     return ActiveDOMObject::scriptExecutionContext();
+}
+
+Ref<MediaStreamTrack::Keeper> MediaStreamTrack::keeper()
+{
+    RefPtr keeper = m_keeper.get();
+    if (!keeper) {
+        keeper = Keeper::create(enabled());
+        m_keeper = *keeper;
+    }
+
+    return keeper.releaseNonNull();
 }
 
 #if !RELEASE_LOG_DISABLED
