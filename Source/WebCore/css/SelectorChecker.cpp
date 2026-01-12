@@ -239,11 +239,15 @@ bool SelectorChecker::match(const CSSSelector& selector, const Element& element,
         return collectedPseudoElements.contains(requestedPseudoElement->type);
 
     if (collectedPseudoElements) {
-        if (checkingContext.resolvingMode == Mode::ResolvingStyle)
+        if (checkingContext.resolvingMode == Mode::ResolvingStyle) {
             checkingContext.publicPseudoElements = collectedPseudoElements & allPublicPseudoElementTypes;
-
+            // Allow the match to succeed so that pseudo-element rules can be collected during element matching.
+            // This enables caching of pseudo-element match results.
+            return true;
+        }
         return checkingContext.resolvingMode == Mode::StyleInvalidation || result.matchType == MatchType::Element;
     }
+
     return true;
 }
 

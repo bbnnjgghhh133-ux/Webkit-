@@ -88,6 +88,7 @@
 #include "UserAgentStyle.h"
 #include "VisibilityAdjustment.h"
 #include "VisitedLinkState.h"
+#include "DeclarationOrigin.h"
 #include "WebAnimationTypes.h"
 #include "WebKitFontFamilyNames.h"
 #include <wtf/HashFunctions.h>
@@ -97,6 +98,7 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Vector.h>
 #include <wtf/text/AtomStringHash.h>
+//#include "WTF/TimingScope.h"
 
 namespace WTF {
 
@@ -342,10 +344,17 @@ UnadjustedStyle Resolver::unadjustedStyleForElement(Element& element, const Reso
 
     applyMatchedProperties(state, collector.matchResult(), PropertyCascade::normalProperties());
 
+    // Store matched rules for lazy pseudo-element processing.
+    // This avoids building declarations for all pseudo-elements eagerly.
+    std::unique_ptr<Vector<MatchedRule>> elementMatchedRules;
+    if (!collector.matchedRules().isEmpty())
+        elementMatchedRules = makeUnique<Vector<MatchedRule>>(collector.matchedRules());
+
     return {
         .style = state.takeStyle(),
         .relations = WTF::move(elementStyleRelations),
-        .matchResult = collector.releaseMatchResult()
+        .matchResult = collector.releaseMatchResult(),
+        .elementMatchedRules = WTF::move(elementMatchedRules)
     };
 }
 
@@ -362,7 +371,8 @@ ResolvedStyle Resolver::styleForElement(Element& element, const ResolutionContex
     return {
         .style = WTF::move(style),
         .relations = WTF::move(unadjustedStyle.relations),
-        .matchResult = WTF::move(unadjustedStyle.matchResult)
+        .matchResult = WTF::move(unadjustedStyle.matchResult),
+        .elementMatchedRules = WTF::move(unadjustedStyle.elementMatchedRules)
     };
 }
 
@@ -585,31 +595,73 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
         state.setParentStyle(RenderStyle::clonePtr(*state.style()));
     }
 
-    ElementRuleCollector collector(element, m_ruleSets, context.selectorMatchingState);
-    collector.setPseudoElementRequest(pseudoElementRequest);
-    collector.setMedium(m_mediaQueryEvaluator);
-    collector.matchUARules();
+    auto matchResultFromCollectingRulesForPseudoElement = [&] {
+        ElementRuleCollector collector(element, m_ruleSets, context.selectorMatchingState);
+        collector.setPseudoElementRequest(pseudoElementRequest);
+        collector.setMedium(m_mediaQueryEvaluator);
+        collector.matchUARules();
+    
+        if (m_matchAuthorAndUserStyles) {
+            collector.matchUserRules();
+            collector.matchAuthorRules();
+        }
+        ASSERT(!collector.matchedPseudoElements());
+        // WTF_ALWAYS_LOG("using classic match rule");
+        return collector.releaseMatchResult();
+    };
+    
+    auto matchResultFromElementMatchedRules = [&] {
+        //WTF::TimingScope scope("cache", 5000);
+        auto type = pseudoElementRequest.type();
+        auto matchResult = MatchResult::create(element.isLink());
+    
+        // Filter matched rules that apply to this pseudo-element and build declarations.
+        for (const auto& matchedRule : *context.elementMatchedRules) {
+            if (!matchedRule.pseudoIdSet.contains(type))
+                continue;
+    
+            // Use the declaration origin tracked in the matched rule.
+            Vector<MatchedProperties>* declarations = nullptr;
+            switch (matchedRule.declarationOrigin) {
+            case DeclarationOrigin::UserAgent:
+                declarations = &matchResult->userAgentDeclarations;
+                break;
+            case DeclarationOrigin::User:
+                declarations = &matchResult->userDeclarations;
+                break;
+            case DeclarationOrigin::Author:
+                declarations = &matchResult->authorDeclarations;
+                break;
+            }
+    
+            declarations->append({
+                matchedRule.ruleData->styleRule().properties(),
+                static_cast<uint8_t>(matchedRule.ruleData->linkMatchType()),
+                matchedRule.ruleData->propertyAllowlist(),
+                matchedRule.styleScopeOrdinal,
+                FromStyleAttribute::No,
+                matchedRule.cascadeLayerPriority,
+                matchedRule.ruleData->usedRuleTypes()
+            });
+        }
+        // WTF_ALWAYS_LOG("using cache pseudoelement");
+        return matchResult;
+    };
 
-    if (m_matchAuthorAndUserStyles) {
-        collector.matchUserRules();
-        collector.matchAuthorRules();
-    }
-
-    ASSERT(!collector.matchedPseudoElements());
-
-    if (collector.matchResult().isEmpty())
+    auto matchResult = context.elementMatchedRules ? matchResultFromElementMatchedRules() : matchResultFromCollectingRulesForPseudoElement();
+    if (matchResult->isEmpty())
         return { };
 
     state.style()->setPseudoElementIdentifier(pseudoElementRequest.identifier());
 
-    applyMatchedProperties(state, collector.matchResult(), PropertyCascade::normalProperties());
+    applyMatchedProperties(state, matchResult.get(), PropertyCascade::normalProperties());
 
     Adjuster adjuster(document(), *state.parentStyle(), context.parentBoxStyle, nullptr);
     adjuster.adjust(*state.style());
 
     Adjuster::adjustVisibilityForPseudoElement(*state.style(), element);
 
-    return ResolvedStyle { state.takeStyle(), nullptr, collector.releaseMatchResult() };
+    return ResolvedStyle { state.takeStyle(), nullptr, WTF::move(matchResult) };
 }
 
 std::unique_ptr<RenderStyle> Resolver::styleForPage(int pageIndex)
