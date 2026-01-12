@@ -35,13 +35,20 @@ WI.Redirect = class Redirect
         console.assert(typeof responseHeaders === "object");
         console.assert(!isNaN(timestamp));
 
+        // FIXME: <https://webkit.org/b/190214> Redirect model only stores basic information.
+        // Missing from backend: detailed timing breakdown (ResourceTiming), size metrics (Metrics),
+        // and security information (Security.Security). Protocol supports these fields in
+        // Network.Response but they're not populated for redirectResponse.
+
         this._url = url;
         this._urlComponents = null;
         this._requestMethod = requestMethod;
         this._requestHeaders = requestHeaders;
+        this._requestCookies = null;
         this._responseStatusCode = responseStatusCode;
         this._responseStatusText = responseStatusText;
         this._responseHeaders = responseHeaders;
+        this._responseCookies = null;
         this._timestamp = timestamp;
     }
 
@@ -55,10 +62,55 @@ WI.Redirect = class Redirect
     get responseHeaders() { return this._responseHeaders; }
     get timestamp() { return this._timestamp; }
 
+    get requestCookies()
+    {
+        if (!this._requestCookies) {
+            let cookieHeader = this._requestHeaders["cookie"] || this._requestHeaders["Cookie"];
+            this._requestCookies = WI.Cookie.parseCookieRequestHeader(cookieHeader) || [];
+        }
+        return this._requestCookies;
+    }
+
+    get responseCookies()
+    {
+        if (!this._responseCookies) {
+            let rawCombinedHeader = this._responseHeaders["set-cookie"] || this._responseHeaders["Set-Cookie"] || "";
+            let setCookieHeaders = rawCombinedHeader.split(/, (?![0-9])/);
+            let cookies = [];
+            for (let header of setCookieHeaders) {
+                let cookie = WI.Cookie.parseSetCookieResponseHeader(header);
+                if (cookie)
+                    cookies.push(cookie);
+            }
+            this._responseCookies = cookies;
+        }
+        return this._responseCookies;
+    }
+
     get urlComponents()
     {
         if (!this._urlComponents)
             this._urlComponents = parseURL(this._url);
         return this._urlComponents;
+    }
+
+    generateFetchCode()
+    {
+        return WI.ResourceUtilities.generateFetchCode(this);
+    }
+
+    generateCURLCommand()
+    {
+        return WI.ResourceUtilities.generateCURLCommand(this);
+    }
+
+    stringifyHTTPRequestHeaders()
+    {
+        return WI.ResourceUtilities.stringifyHTTPRequestHeaders(this);
+    }
+
+    stringifyHTTPResponseHeaders()
+    {
+        return WI.ResourceUtilities.stringifyHTTPResponseHeaders(this);
     }
 };

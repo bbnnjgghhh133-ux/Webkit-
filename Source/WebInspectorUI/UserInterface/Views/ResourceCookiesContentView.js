@@ -29,11 +29,15 @@ WI.ResourceCookiesContentView = class ResourceCookiesContentView extends WI.Cont
     {
         super(null);
 
-        console.assert(resource instanceof WI.Resource);
+        console.assert(resource instanceof WI.Resource || resource instanceof WI.Redirect);
 
         this._resource = resource;
-        this._resource.addEventListener(WI.Resource.Event.RequestHeadersDidChange, this._resourceRequestHeadersDidChange, this);
-        this._resource.addEventListener(WI.Resource.Event.ResponseReceived, this._resourceResponseReceived, this);
+
+        // Only Resources have events to listen to
+        if (this._resource instanceof WI.Resource) {
+            this._resource.addEventListener(WI.Resource.Event.RequestHeadersDidChange, this._resourceRequestHeadersDidChange, this);
+            this._resource.addEventListener(WI.Resource.Event.ResponseReceived, this._resourceResponseReceived, this);
+        }
 
         this.element.classList.add("resource-details", "resource-cookies");
     }
@@ -206,12 +210,13 @@ WI.ResourceCookiesContentView = class ResourceCookiesContentView extends WI.Cont
         let detailsElement = this._requestCookiesSection.detailsElement;
         detailsElement.removeChildren();
 
-        if (this._resource.responseSource === WI.Resource.ResponseSource.MemoryCache) {
+        // Redirects don't have responseSource, so only check for Resources
+        if (this._resource instanceof WI.Resource && this._resource.responseSource === WI.Resource.ResponseSource.MemoryCache) {
             this._requestCookiesSection.markIncompleteSectionWithMessage(WI.UIString("No request, served from the memory cache."));
             return;
         }
 
-        this._requestCookiesDataSource = this._resource.requestCookies;
+        this._requestCookiesDataSource = this._resource.requestCookies || [];
 
         if (!this._requestCookiesTable) {
             this._requestCookiesTable = new WI.Table("request-cookies", this, this, 20);
@@ -241,12 +246,13 @@ WI.ResourceCookiesContentView = class ResourceCookiesContentView extends WI.Cont
         let detailsElement = this._responseCookiesSection.detailsElement;
         detailsElement.removeChildren();
 
-        if (!this._resource.hasResponse()) {
+        // Redirects always have a response, Resources may not
+        if (this._resource instanceof WI.Resource && !this._resource.hasResponse()) {
             this._responseCookiesSection.markIncompleteSectionWithLoadingIndicator();
             return;
         }
 
-        this._responseCookiesDataSource = this._resource.responseCookies;
+        this._responseCookiesDataSource = this._resource.responseCookies || [];
 
         if (!this._responseCookiesTable) {
             this._responseCookiesTable = new WI.Table("request-cookies", this, this, 20);

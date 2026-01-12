@@ -171,6 +171,7 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         WI.Frame.addEventListener(WI.Frame.Event.ChildFrameWasAdded, this._handleFrameWasAdded, this);
         WI.Resource.addEventListener(WI.Resource.Event.LoadingDidFinish, this._resourceLoadingDidFinish, this);
         WI.Resource.addEventListener(WI.Resource.Event.LoadingDidFail, this._resourceLoadingDidFail, this);
+        WI.Resource.addEventListener(WI.Resource.Event.RedirectsDidChange, this._resourceRedirectsDidChange, this);
         WI.Resource.addEventListener(WI.Resource.Event.SizeDidChange, this._handleResourceSizeDidChange, this);
         WI.Resource.addEventListener(WI.Resource.Event.TransferSizeDidChange, this._resourceTransferSizeDidChange, this);
         WI.networkManager.addEventListener(WI.NetworkManager.Event.MainFrameDidChange, this._mainFrameDidChange, this);
@@ -320,6 +321,7 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         WI.Frame.removeEventListener(WI.Frame.Event.ChildFrameWasAdded, this._handleFrameWasAdded, this);
         WI.Resource.removeEventListener(WI.Resource.Event.LoadingDidFinish, this._resourceLoadingDidFinish, this);
         WI.Resource.removeEventListener(WI.Resource.Event.LoadingDidFail, this._resourceLoadingDidFail, this);
+        WI.Resource.removeEventListener(WI.Resource.Event.RedirectsDidChange, this._resourceRedirectsDidChange, this);
         WI.Resource.removeEventListener(WI.Resource.Event.SizeDidChange, this._handleResourceSizeDidChange, this);
         WI.Resource.removeEventListener(WI.Resource.Event.TransferSizeDidChange, this._resourceTransferSizeDidChange, this);
         WI.networkManager.removeEventListener(WI.NetworkManager.Event.MainFrameDidChange, this._mainFrameDidChange, this);
@@ -368,9 +370,11 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
             return;
         }
 
+        this._selectedObject = representedObject;
         this._showingRepresentedObjectCookie = cookie;
         this._table.selectRow(rowIndex);
         this._showingRepresentedObjectCookie = null;
+        this._showDetailView(representedObject);
     }
 
     get canFocusFilterBar()
@@ -438,7 +442,9 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
 
         let entry = this._activeCollection.filteredEntries[rowIndex];
         let contextMenu = WI.ContextMenu.createFromEvent(event);
-        WI.appendContextMenuItemsForSourceCode(contextMenu, entry.resource);
+
+        let sourceCode = entry.redirect || entry.resource;
+        WI.appendContextMenuItemsForSourceCode(contextMenu, sourceCode);
 
         contextMenu.appendSeparator();
         contextMenu.appendItem(WI.UIString("Export HAR"), () => { this._exportHAR(); }, !this._canExportHAR());
@@ -466,10 +472,12 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         }
 
         let entry = this._activeCollection.filteredEntries[rowIndex];
-        if (entry.resource === this._selectedObject || entry.domNode === this._selectedObject)
+        let representedObject = entry.redirect || entry.domNode || entry.resource;
+
+        if (representedObject === this._selectedObject)
             return;
 
-        this._selectedObject = entry.resource || entry.domNode;
+        this._selectedObject = representedObject;
         if (this._selectedObject)
             this._showDetailView(this._selectedObject);
         else
@@ -687,7 +695,27 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
             return;
         }
 
+        let redirect = entry.redirect;
+        if (redirect) {
+            createIconElement();
+
+            cell.classList.add(WI.ResourceTreeElement.ResourceIconStyleClassName, entry.type);
+
+            let nameElement = cell.appendChild(document.createElement("span"));
+            nameElement.textContent = entry.name;
+
+            if (entry.domain && entry.domain !== entry.name) {
+                let subtitleElement = cell.appendChild(document.createElement("span"));
+                subtitleElement.className = "subtitle";
+                subtitleElement.textContent = entry.domain;
+            }
+
+            cell.title = redirect.url;
+            return;
+        }
+
         let resource = entry.resource;
+
         if (resource.isLoading()) {
             let statusElement = cell.appendChild(document.createElement("div"));
             statusElement.className = "status";
@@ -713,6 +741,13 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
             let rangeElement = nameElement.appendChild(document.createElement("span"));
             rangeElement.classList.add("range");
             rangeElement.textContent = WI.UIString("Byte Range %s\u2013%s").format(range.start, range.end);
+        }
+
+        if (resource.redirects && resource.redirects.length) {
+            let redirectCountElement = cell.appendChild(document.createElement("span"));
+            redirectCountElement.className = "redirect-count";
+            let redirectCount = resource.redirects.length;
+            redirectCountElement.textContent = redirectCount === 1 ? "1 redirect" : `${redirectCount} redirects`;
         }
 
         cell.title = resource.url;
@@ -840,6 +875,42 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         cell.classList.add("network");
 
         cell.removeChildren();
+
+        if (entry.redirect) {
+            let redirect = entry.redirect;
+            let redirectTime = entry.time;
+            let startTimestamp = entry.startTime;
+
+            if (isNaN(redirectTime) || isNaN(startTimestamp)) {
+                cell.textContent = zeroWidthSpace;
+                return;
+            }
+
+            let container = cell.appendChild(document.createElement("div"));
+            container.className = "waterfall-container";
+
+            let graphStartTime = this._waterfallTimelineRuler.startTime;
+            let secondsPerPixel = this._waterfallTimelineRuler.secondsPerPixel;
+
+            function positionByStartOffset(element, timestamp) {
+                let styleAttribute = WI.resolvedLayoutDirection() === WI.LayoutDirection.LTR ? "left" : "right";
+                element.style.setProperty(styleAttribute, ((timestamp - graphStartTime) / secondsPerPixel) + "px");
+            }
+
+            function setWidthForDuration(element, startTimestamp, endTimestamp) {
+                element.style.setProperty("width", ((endTimestamp - startTimestamp) / secondsPerPixel) + "px");
+            }
+
+            let redirectStartTime = startTimestamp - redirectTime;
+            let redirectEndTime = startTimestamp;
+
+            let redirectBlock = container.appendChild(document.createElement("div"));
+            redirectBlock.classList.add("block", "redirect");
+            positionByStartOffset(redirectBlock, redirectStartTime);
+            setWidthForDuration(redirectBlock, redirectStartTime, redirectEndTime);
+
+            return;
+        }
 
         let container = cell.appendChild(document.createElement("div"));
         container.className = "waterfall-container";
@@ -1473,6 +1544,7 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
 
         for (let resource of collection.pendingInsertions) {
             let resourceEntry = this._entryForResource(resource);
+            this._populateRedirectEntriesForResourceEntry(resourceEntry);
             this._tryLinkResourceToDOMNode(resourceEntry);
             collection.entries.push(resourceEntry);
         }
@@ -1545,7 +1617,9 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
     _rowIndexForRepresentedObject(object)
     {
         return this._activeCollection.filteredEntries.findIndex((x) => {
-            if (x.resource === object)
+            if (x.redirect === object)
+                return true;
+            if (x.resource === object && !x.redirect)
                 return true;
             if (x.domNode === object)
                 return true;
@@ -1568,6 +1642,7 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         }
 
         let entry = this._entryForResource(resource);
+        this._populateRedirectEntriesForResourceEntry(entry);
         updateExistingEntry(collection.entries[index], entry);
 
         let rowIndex = this._rowIndexForRepresentedObject(resource);
@@ -1577,6 +1652,20 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
         updateExistingEntry(collection.filteredEntries[rowIndex], entry);
 
         this._updateStatistics();
+    }
+
+    _populateRedirectEntriesForResourceEntry(entry)
+    {
+        if (!entry.resource || !entry.resource.redirects || !entry.resource.redirects.length)
+            return;
+
+        entry.redirectEntries = [];
+        for (let i = 0; i < entry.resource.redirects.length; i++) {
+            let redirect = entry.resource.redirects[i];
+            let previousRedirect = i > 0 ? entry.resource.redirects[i - 1] : null;
+            let redirectEntry = this._entryForRedirect(redirect, entry.resource, previousRedirect);
+            entry.redirectEntries.push(redirectEntry);
+        }
     }
 
     _highlightRelatedResourcesForHoveredResource()
@@ -1654,6 +1743,22 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
                 this._detailView.addEventListener(WI.ContentBrowser.Event.CurrentContentViewDidChange, this._handleCurrentResourceDetailViewDidChange, this);
             } else if (object instanceof WI.DOMNode) {
                 this._detailView = new WI.NetworkDOMNodeDetailView(object, this);
+            } else if (object instanceof WI.Redirect) {
+                // Find the parent resource for this redirect
+                let parentResource = null;
+                for (let entry of this._activeCollection.entries) {
+                    if (entry.redirectEntries) {
+                        for (let redirectEntry of entry.redirectEntries) {
+                            if (redirectEntry.redirect === object) {
+                                parentResource = entry.resource;
+                                break;
+                            }
+                        }
+                    }
+                    if (parentResource)
+                        break;
+                }
+                this._detailView = new WI.NetworkRedirectDetailView(object, parentResource, this);
             }
 
             this._detailViewMap.set(object, this._detailView);
@@ -1811,6 +1916,17 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
 
             if (this._hasURLFilter())
                 this._checkURLFilterAgainstResource(resource);
+
+            if (wasMain)
+                this.needsLayout();
+        });
+    }
+
+    _resourceRedirectsDidChange(event)
+    {
+        this._runForMainCollection((collection, wasMain) => {
+            let resource = event.target;
+            collection.pendingUpdates.push(resource);
 
             if (wasMain)
                 this.needsLayout();
@@ -2028,7 +2144,72 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
             connectionIdentifier: resource.connectionIdentifier,
             startTime: resource.firstTimestamp,
             currentSession: resource[WI.NetworkTableContentView._currentSessionSymbol] ?? true,
+            redirectEntries: [],
             rowClassNames,
+        };
+    }
+
+    _entryForRedirect(redirect, resource, previousRedirect)
+    {
+        let subpath = redirect.urlComponents.path;
+        if (subpath && redirect.urlComponents.lastPathComponent)
+            subpath = subpath.substring(0, subpath.length - redirect.urlComponents.lastPathComponent.length);
+
+        // Parse Content-Type from response headers
+        let mimeType = "";
+        let contentType = redirect.responseHeaders["content-type"] || redirect.responseHeaders["Content-Type"];
+        if (contentType) {
+            let match = contentType.match(/^([^;]+)/);
+            if (match)
+                mimeType = match[1].trim();
+        }
+
+        // Determine resource type from MIME type
+        let type = WI.Resource.Type.Document; // Default to Document for redirects
+        if (mimeType)
+            type = WI.Resource.typeFromMIMEType(mimeType);
+
+        // Calculate redirect duration
+        // If this is the first redirect, duration is from resource start to redirect completion
+        // Otherwise, duration is from previous redirect completion to this redirect completion
+        let redirectTime = NaN;
+        let redirectTimestamp = redirect.timestamp;
+        if (!isNaN(redirectTimestamp)) {
+            let startTimestamp = previousRedirect ? previousRedirect.timestamp : resource.firstTimestamp;
+            if (!isNaN(startTimestamp))
+                redirectTime = redirectTimestamp - startTimestamp;
+        }
+
+        // Estimate redirect sizes (headers only, no body)
+        let requestHeaderSize = this._estimateHeaderSize(redirect.requestHeaders, redirect.requestMethod, redirect.url);
+        let responseHeaderSize = this._estimateHeaderSize(redirect.responseHeaders, redirect.responseStatusCode, redirect.responseStatusText);
+        let totalSize = requestHeaderSize + responseHeaderSize;
+
+        return {
+            redirect,
+            resource,
+            isRedirect: true,
+            name: WI.displayNameForURL(redirect.url, redirect.urlComponents),
+            domain: WI.displayNameForHost(redirect.urlComponents.host),
+            path: subpath || "",
+            scheme: redirect.urlComponents.scheme ? redirect.urlComponents.scheme.toLowerCase() : "",
+            method: redirect.requestMethod,
+            type: type,
+            displayType: "redirect",
+            mimeType: mimeType,
+            status: redirect.responseStatusCode,
+            cached: false,
+            resourceSize: totalSize,
+            transferSize: totalSize,
+            time: redirectTime,
+            protocol: "",
+            initiator: "",
+            priority: "",
+            remoteAddress: "",
+            connectionIdentifier: "",
+            startTime: redirect.timestamp,
+            currentSession: resource[WI.NetworkTableContentView._currentSessionSymbol] ?? true,
+            rowClassNames: ["redirect"],
         };
     }
 
@@ -2041,6 +2222,29 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
             expanded: true,
             rowClassNames: [],
         };
+    }
+
+    _estimateHeaderSize(headers, firstLine, secondLine)
+    {
+        // Estimates HTTP header size in bytes by summing:
+        // - Status/request line (e.g., "GET /path HTTP/1.1" or "HTTP/1.1 200 OK")
+        // - Each header as "name: value\r\n"
+        // - Final "\r\n" terminator
+        let size = 0;
+
+        if (typeof firstLine === "string")
+            size += firstLine.length + 20; // Request line + " HTTP/1.1\r\n" overhead
+        else if (typeof firstLine === "number")
+            size += 15 + (secondLine ? secondLine.length : 0); // "HTTP/1.1 " + status code + " " + status text + "\r\n"
+
+        for (let name in headers) {
+            let value = headers[name];
+            size += name.length + 2 + (value ? value.length : 0) + 2; // "name: value\r\n"
+        }
+
+        size += 2; // Final "\r\n"
+
+        return size;
     }
 
     _tryLinkResourceToDOMNode(resourceEntry)
@@ -2192,6 +2396,17 @@ WI.NetworkTableContentView = class NetworkTableContentView extends WI.ContentVie
                 return true;
             });
         }
+
+        let entriesToInsert = [];
+        for (let i = 0; i < collection.filteredEntries.length; ++i) {
+            let entry = collection.filteredEntries[i];
+            if (entry.redirectEntries?.length) {
+                for (let redirectEntry of entry.redirectEntries)
+                    entriesToInsert.push({entry: redirectEntry, index: i + entriesToInsert.length});
+            }
+        }
+        for (let item of entriesToInsert)
+            collection.filteredEntries.insertAtIndex(item.entry, item.index);
 
         this._updateStatistics();
 

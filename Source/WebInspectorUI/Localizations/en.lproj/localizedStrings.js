@@ -342,6 +342,7 @@ localizedStrings["Case Sensitive @ Settings"] = "Case Sensitive";
 localizedStrings["Catch Variables"] = "Catch Variables";
 localizedStrings["Categories"] = "Categories";
 localizedStrings["Certificate"] = "Certificate";
+localizedStrings["Certificate information is not available for redirects."] = "Certificate information is not available for redirects.";
 localizedStrings["Changes"] = "Changes";
 /* Title for Channels row in Media Sidebar */
 localizedStrings["Channels @ Media Sidebar"] = "Channels";
@@ -549,6 +550,7 @@ localizedStrings["Delete this breakpoint action"] = "Delete this breakpoint acti
 localizedStrings["Demo Audit"] = "Demo Audit";
 localizedStrings["Detach into separate window"] = "Detach into separate window";
 localizedStrings["Detached"] = "Detached";
+localizedStrings["Detailed security information is not available for redirects."] = "Detailed security information is not available for redirects.";
 localizedStrings["Details"] = "Details";
 /* Label for the details sidebar. */
 localizedStrings["Details @ Sidebar"] = "Details";
@@ -1164,6 +1166,7 @@ localizedStrings["No additional variation axes. @ Font Details Sidebar"] = "No a
 localizedStrings["No audit selected"] = "No audit selected";
 localizedStrings["No certificate security information."] = "No certificate security information.";
 localizedStrings["No connection security information."] = "No connection security information.";
+localizedStrings["No content available because this request was redirected."] = "No content available because this request was redirected.";
 localizedStrings["No matching ARIA role"] = "No matching ARIA role";
 localizedStrings["No preview available"] = "No preview available";
 localizedStrings["No request cookies."] = "No request cookies.";
@@ -1623,6 +1626,7 @@ localizedStrings["Size @ Font Details Sidebar Property"] = "Size";
 localizedStrings["Size @ Spatial Section @ Media Sidebar"] = "Size";
 localizedStrings["Size of current object plus all objects it keeps alive"] = "Size of current object plus all objects it keeps alive";
 localizedStrings["Sizes"] = "Sizes";
+localizedStrings["Sizes are estimates from HTTP header lengths (redirects have no body)."] = "Sizes are estimates from HTTP header lengths (redirects have no body).";
 /* Label for checkbox that controls whether the local override will actually perform a network request or skip it to immediately serve the response. */
 localizedStrings["Skip Network @ Local Override Popover Options"] = "Skip Network";
 /* Property value for `font-variant-numeric: slashed-zero`. */
@@ -1833,6 +1837,7 @@ localizedStrings["Timers:"] = "Timers:";
 localizedStrings["Timestamp \u2014 %s"] = "Timestamp \u2014 %s";
 localizedStrings["Timestamps"] = "Timestamps";
 localizedStrings["Timing"] = "Timing";
+localizedStrings["Timing breakdown is not available for redirect responses."] = "Timing breakdown is not available for redirect responses.";
 /* Property value for `font-variant-capitals: titling-caps`. */
 localizedStrings["Titling Capitals @ Font Details Sidebar Property Value"] = "Titling Capitals";
 localizedStrings["To improve CPU utilization reduce or batch workloads when the page is not visible or during times when the page is not being interacted with."] = "To improve CPU utilization reduce or batch workloads when the page is not visible or during times when the page is not being interacted with.";
@@ -1922,6 +1927,7 @@ localizedStrings["Video Details @ Media Sidebar"] = "Video Details";
 localizedStrings["Video Format @ Media Sidebar"] = "Video Format";
 /* Value string for Video Range color in the Media Sidebar */
 localizedStrings["Video range @ Media Sidebar"] = "Video range";
+localizedStrings["View Final Request"] = "View Final Request";
 localizedStrings["View Image"] = "View Image";
 localizedStrings["View Recording"] = "View Recording";
 localizedStrings["View Shader"] = "View Shader";
