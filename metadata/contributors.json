@@ -4566,7 +4566,8 @@
          "jonbutler@apple.com"
       ],
       "github" : "jon-b-apple",
-      "name" : "Jon Butler"
+      "name" : "Jon Butler",
+      "status" : "committer"
    },
    {
       "emails" : [
