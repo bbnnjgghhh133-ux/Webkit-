@@ -105,6 +105,7 @@ public:
     static RefPtr<CSSValue> extractBorderInlineShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractBorderRadiusShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractColumnsShorthand(ExtractorState&);
+    static RefPtr<CSSValue> extractColumnRuleShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractContainerShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractFlexFlowShorthand(ExtractorState&);
     static RefPtr<CSSValue> extractFontShorthand(ExtractorState&);
@@ -195,6 +196,7 @@ public:
     static void extractBorderInlineShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractBorderRadiusShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractColumnsShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
+    static void extractColumnRuleShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractContainerShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractFlexFlowShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
     static void extractFontShorthandSerialization(ExtractorState&, StringBuilder&, const CSS::SerializationContext&);
@@ -1111,6 +1113,21 @@ inline void extractBorderRadiusShorthandSerialization(ExtractorState& state, Str
 {
     // FIXME: Do this more efficiently without creating and destroying a CSSValue object.
     builder.append(extractBorderRadiusShorthand(state, propertyID)->cssText(context));
+}
+
+inline Ref<CSSValue> extractColumnRuleShorthand(ExtractorState& state)
+{
+    CSSValueListBuilder list;
+    list.append(createCSSValue(state.pool, state.style, state.style.columnRuleWidth()));
+    if (!state.style.columnRuleWidth().isZero())
+        list.append(createCSSValue(state.pool, state.style, state.style.columnRuleStyle()));
+    list.append(createCSSValue(state.pool, state.style, state.style.columnRuleColor()));
+    return CSSValueList::createSpaceSeparated(WTFMove(list));
+}
+
+inline void extractColumnRuleShorthandSerialization(ExtractorState& state, StringBuilder& builder, const CSS::SerializationContext& context)
+{
+    builder.append(extractColumnRuleShorthand(state)->cssText(context));
 }
 
 template<CSSPropertyID property> inline Ref<CSSValue> extractFillLayerPropertyShorthand(ExtractorState& state, const StylePropertyShorthand& propertiesBeforeSlashSeparator, const StylePropertyShorthand& propertiesAfterSlashSeparator, CSSPropertyID lastLayerProperty)
@@ -2280,6 +2297,16 @@ inline void ExtractorCustom::extractColumnsShorthandSerialization(ExtractorState
         return;
     }
     extractStandardSpaceSeparatedShorthandSerialization(state, builder, context, columnsShorthand());
+}
+
+inline RefPtr<CSSValue> ExtractorCustom::extractColumnRuleShorthand(ExtractorState& state)
+{
+    return WebCore::Style::extractColumnRuleShorthand(state);
+}
+
+inline void ExtractorCustom::extractColumnRuleShorthandSerialization(ExtractorState& state, StringBuilder& builder, const CSS::SerializationContext& context)
+{
+    builder.append(extractColumnRuleShorthand(state)->cssText(context));
 }
 
 inline RefPtr<CSSValue> ExtractorCustom::extractContainerShorthand(ExtractorState& state)

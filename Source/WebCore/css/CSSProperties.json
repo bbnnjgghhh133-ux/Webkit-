@@ -9219,6 +9219,7 @@
                     "column-rule-color"
                 ],
                 "shorthand-pattern": "StandardSpaceSeparated",
+                "style-extractor-custom": true,
                 "parser-grammar-unused": "<'column-rule-width'> || <'column-rule-style'> || <'column-rule-color'>",
                 "parser-grammar-unused-reason": "Needs support for shorthand grammars."
             },
