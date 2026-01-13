@@ -1170,6 +1170,7 @@ sub determineConfigurationProductDir
     determineConfiguration();
     if (isWin() || isPlayStation() || (isJSCOnly() && isWindows())) {
         $configurationProductDir = File::Spec->catdir($baseProductDir, $configuration);
+        $configurationProductDir .= sanitizerSuffix();
     } else {
         if (usesPerConfigurationBuildDirectory()) {
             $configurationProductDir = "$baseProductDir";
@@ -1179,6 +1180,7 @@ sub determineConfigurationProductDir
             } else {
                 $configurationProductDir = "$baseProductDir/$configuration";
             }
+            $configurationProductDir .= sanitizerSuffix();
             $configurationProductDir .= "-" . xcodeSDKPlatformName() if isEmbeddedWebKit() || isMacCatalystWebKit();
         }
     }
@@ -1257,6 +1259,17 @@ sub asanIsEnabled()
 {
     determineASanIsEnabled();
     return $asanIsEnabled;
+}
+
+sub sanitizerSuffix()
+{
+    determineASanIsEnabled();
+
+    my @suffixes;
+    push @suffixes, "asan" if $asanIsEnabled;
+
+    return "" unless @suffixes;
+    return "-" . join("-", @suffixes);
 }
 
 sub tsanIsEnabled()
@@ -1371,6 +1384,7 @@ sub XcodeOptions
 {
     determineBaseProductDir();
     determineConfiguration();
+    determineConfigurationProductDir();
     determineArchitecture();
     determineXcodeDestination();
     determineASanIsEnabled();
@@ -1406,6 +1420,7 @@ sub XcodeOptions
     push @options, "GCC_OPTIMIZATION_LEVEL=$forceOptimizationLevel" if $forceOptimizationLevel;
     push @options, "WK_LTO_MODE=$ltoMode" if $ltoMode;
     push @options, @baseProductDirOption;
+    push @options, "CONFIGURATION_BUILD_DIR=$configurationProductDir" if sanitizerSuffix();
     push @options, "ARCHS=$architecture" if $didUserSpecifyArchitecture;
     push @options, "SDKROOT=$xcodeSDK" if $xcodeSDK;
 
