@@ -58,6 +58,10 @@ WI.SearchSidebarPanel = class SearchSidebarPanel extends WI.NavigationSidebarPan
         const treeItemHeight = 20;
         this.contentTreeOutline.registerScrollVirtualizer(this.contentView.element, treeItemHeight);
         this.contentTreeOutline.addEventListener(WI.TreeOutline.Event.SelectionDidChange, this._treeSelectionDidChange, this);
+
+        this._resultsChunkSize = 1000;
+        this._resultsCountPerResource = new WeakMap(); // ResourceTreeElement => number
+        this._pendingSearchMatchObjectsPerResourceTreeElement = new WeakMap(); // ResourceTreeElement => array of SourceCodeSearchMatchObjects
     }
 
     // Public
@@ -192,6 +196,7 @@ WI.SearchSidebarPanel = class SearchSidebarPanel extends WI.NavigationSidebarPan
                 callback(lineMatch, searchRegex.lastIndex);
         }
 
+        let searchPerfStart = performance.now();
         let resourceCallback = (frameId, url, {result}) => {
             if (!result || !result.length)
                 return;
@@ -206,13 +211,28 @@ WI.SearchSidebarPanel = class SearchSidebarPanel extends WI.NavigationSidebarPan
 
             var resourceTreeElement = this._searchTreeElementForResource(resource);
 
+            let perfStart = performance.now();
+            let count = 0;
+            let notRenderedMatches = [];
+            this._pendingSearchMatchObjectsPerResourceTreeElement.set(resourceTreeElement, notRenderedMatches); // Clear any previous entry from the WeakMap
+            this._resultsCountPerResource.set(resourceTreeElement, 0);
+
             for (var i = 0; i < result.length; ++i) {
                 var match = result[i];
                 forEachMatch(match.lineContent, (lineMatch, lastIndex) => {
                     var matchObject = new WI.SourceCodeSearchMatchObject(resource, match.lineContent, searchQuery, new WI.TextRange(match.lineNumber, lineMatch.index, match.lineNumber, lastIndex));
-                    createTreeElementForMatchObject.call(this, matchObject, resourceTreeElement);
+                    if (count < this._resultsChunkSize)
+                        createTreeElementForMatchObject.call(this, matchObject, resourceTreeElement);
+                    else
+                        notRenderedMatches.push(match);
+                    count++;
                 });
             }
+            this._resultsCountPerResource.set(resourceTreeElement, count);
+            let now = performance.now();
+            console.log(`Resource Time: ${now - perfStart}ms for ${url}. Results ${this._resultsChunkSize} rendered of ${this._resultsCountPerResource.get(resourceTreeElement)} total results`);
+            console.log("Unrendered matches count: ", this._pendingSearchMatchObjectsPerResourceTreeElement.get(resourceTreeElement).length)
+            console.log(`Total Time: ${now - searchPerfStart}ms`);
 
             if (!resourceTreeElement.children.length)
                 this.contentTreeOutline.removeChild(resourceTreeElement);
@@ -249,12 +269,26 @@ WI.SearchSidebarPanel = class SearchSidebarPanel extends WI.NavigationSidebarPan
 
             var scriptTreeElement = this._searchTreeElementForScript(script);
 
+            let perfStart = performance.now();
+            let count = 0;
+            let notRenderedMatches = [];
+            this._pendingSearchMatchObjectsPerResourceTreeElement.set(scriptTreeElement, notRenderedMatches); // Clear any previous entry from the WeakMap
+            this._resultsCountPerResource.set(scriptTreeElement, 0);
             for (let match of result) {
                 forEachMatch(match.lineContent, (lineMatch, lastIndex) => {
                     var matchObject = new WI.SourceCodeSearchMatchObject(script, match.lineContent, searchQuery, new WI.TextRange(match.lineNumber, lineMatch.index, match.lineNumber, lastIndex));
-                    createTreeElementForMatchObject.call(this, matchObject, scriptTreeElement);
+                    if (count < this._resultsChunkSize)
+                        createTreeElementForMatchObject.call(this, matchObject, scriptTreeElement);
+                    else
+                        notRenderedMatches.push(match);
+                    count++;
+
                 });
             }
+            this._resultsCountPerResource.set(scriptTreeElement, count);
+            let now = performance.now();
+            console.log(`Script Time: ${now - perfStart}ms for ${script.id}. Results ${this._resultsChunkSize} rendered of ${this._resultsCountPerResource.get(scriptTreeElement)} total results`);
+            console.log(`Total Time: ${now - searchPerfStart}ms`);
 
             if (!scriptTreeElement.children.length)
                 this.contentTreeOutline.removeChild(scriptTreeElement);

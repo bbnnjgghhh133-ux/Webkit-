@@ -108,18 +108,6 @@ WI.TreeElement = class TreeElement extends WI.Object
         this.didChange();
     }
 
-    get titleHTML()
-    {
-        return this._titleHTML;
-    }
-
-    set titleHTML(x)
-    {
-        this._titleHTML = x;
-        this._setListItemNodeContent();
-        this.didChange();
-    }
-
     get tooltip()
     {
         return this._tooltip;
