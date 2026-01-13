@@ -163,6 +163,8 @@
 		0740B14425DE31F800E38DBA /* MockMediaSessionCoordinator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0740B14325DE31A900E38DBA /* MockMediaSessionCoordinator.cpp */; };
 		0742C4FD2926C73C00D26990 /* CaretAnimator.h in Headers */ = {isa = PBXBuildFile; fileRef = 0742C4FB2926C73C00D26990 /* CaretAnimator.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0742C5052926E29500D26990 /* SimpleCaretAnimator.h in Headers */ = {isa = PBXBuildFile; fileRef = 0742C5032926E29500D26990 /* SimpleCaretAnimator.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		07440C382EFF4CA7003D0ECD /* HTMLToken.h in Headers */ = {isa = PBXBuildFile; fileRef = 97C1F552122855CB00EDE616 /* HTMLToken.h */; };
+		07440C392EFF4CAE003D0ECD /* HTMLStackItem.h in Headers */ = {isa = PBXBuildFile; fileRef = 97C1F552122855CB00EDE615 /* HTMLStackItem.h */; };
 		0749E9512E275A23009B912B /* EditingHTMLConverter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0749E9502E27583D009B912B /* EditingHTMLConverter.mm */; };
 		0749E9522E275A2B009B912B /* NodeHTMLConverter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0749E94F2E2757F9009B912B /* NodeHTMLConverter.mm */; };
 		074B41F22DC8053C00CF5410 /* PlatformMediaSessionTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 074B41F12DC8053C00CF5410 /* PlatformMediaSessionTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -44277,6 +44279,7 @@
 				E44613A80CD6331000FADA75 /* HTMLSourceElement.h in Headers */,
 				978AD67514130A8D00C7CAE3 /* HTMLSpanElement.h in Headers */,
 				536D5A20193E18E900CE4CAB /* HTMLSrcsetParser.h in Headers */,
+				07440C392EFF4CAE003D0ECD /* HTMLStackItem.h in Headers */,
 				A871DC230A15205700B12A68 /* HTMLStyleElement.h in Headers */,
 				D3D4E973130C7CFE007BA540 /* HTMLSummaryElement.h in Headers */,
 				A871DB2B0A150BD600B12A68 /* HTMLTableCaptionElement.h in Headers */,
@@ -44292,6 +44295,7 @@
 				9BC6C21B13CCC97B008E0337 /* HTMLTextFormControlElement.h in Headers */,
 				830519961BB0F11000F3772E /* HTMLTimeElement.h in Headers */,
 				A871DC280A15205700B12A68 /* HTMLTitleElement.h in Headers */,
+				07440C382EFF4CA7003D0ECD /* HTMLToken.h in Headers */,
 				977B3878122883E900B81FF8 /* HTMLTokenizer.h in Headers */,
 				0707568C142262D600414161 /* HTMLTrackElement.h in Headers */,
 				977B37261228721700B81FF8 /* HTMLTreeBuilder.h in Headers */,
