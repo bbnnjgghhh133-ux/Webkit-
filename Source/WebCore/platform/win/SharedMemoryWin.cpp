@@ -49,22 +49,28 @@ RefPtr<SharedMemory> SharedMemory::allocate(size_t size)
     return memory;
 }
 
-static DWORD accessRights(SharedMemory::Protection protection)
+static DWORD accessRights(SharedMemory::Protection protection, SharedMemory::CopyOnWrite copyOnWrite = SharedMemory::CopyOnWrite::No)
 {
+    DWORD access = 0;
+
     switch (protection) {
     case SharedMemory::Protection::ReadOnly:
-        return FILE_MAP_READ;
+        access = FILE_MAP_READ;
+        break;
     case SharedMemory::Protection::ReadWrite:
-        return FILE_MAP_READ | FILE_MAP_WRITE;
+        access = FILE_MAP_READ | FILE_MAP_WRITE;
+        break;
     }
 
-    ASSERT_NOT_REACHED();
-    return 0;
+    if (copyOnWrite == SharedMemory::CopyOnWrite::Yes)
+        access |= FILE_MAP_COPY;
+
+    return access;
 }
 
-RefPtr<SharedMemory> SharedMemory::map(Handle&& handle, Protection protection)
+RefPtr<SharedMemory> SharedMemory::map(Handle&& handle, Protection protection, CopyOnWrite copyOnWrite)
 {
-    void* data = ::MapViewOfFile(handle.m_handle.get(), accessRights(protection), 0, 0, handle.size());
+    void* data = ::MapViewOfFile(handle.m_handle.get(), accessRights(protection, copyOnWrite), 0, 0, handle.size());
     ASSERT_WITH_MESSAGE(data, "::MapViewOfFile failed with error %lu %p", ::GetLastError(), handle.m_handle.get());
     if (!data)
         return nullptr;

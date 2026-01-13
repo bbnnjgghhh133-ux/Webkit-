@@ -104,9 +104,10 @@ RefPtr<SharedMemory> SharedMemory::allocate(size_t size)
     return instance;
 }
 
-RefPtr<SharedMemory> SharedMemory::map(Handle&& handle, Protection protection)
+RefPtr<SharedMemory> SharedMemory::map(Handle&& handle, Protection protection, CopyOnWrite copyOnWrite)
 {
-    void* data = mmap(0, handle.size(), accessModeMMap(protection), MAP_SHARED, handle.m_handle.value(), 0);
+    int flags = copyOnWrite == CopyOnWrite::Yes ? MAP_PRIVATE : MAP_SHARED;
+    void* data = mmap(0, handle.size(), accessModeMMap(protection), flags, handle.m_handle.value(), 0);
     if (data == MAP_FAILED)
         return nullptr;
 
