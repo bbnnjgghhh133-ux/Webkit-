@@ -75,6 +75,9 @@ public:
     bool isContentRuleListRedirect() const { return m_isContentRuleListRedirect; }
     void setIsContentRuleListRedirect(bool isContentRuleListRedirect) { m_isContentRuleListRedirect = isContentRuleListRedirect; }
 
+    bool isCrossOriginContentRuleListRedirect() const { return m_isCrossOriginContentRuleListRedirect; }
+    void setIsCrossOriginContentRuleListRedirect(bool isCrossOriginContentRuleListRedirect) { m_isCrossOriginContentRuleListRedirect = isCrossOriginContentRuleListRedirect; }
+
     bool isFromNavigationAPI() const { return m_isFromNavigationAPI; }
     void setIsFromNavigationAPI(bool isFromNavigationAPI) { m_isFromNavigationAPI = isFromNavigationAPI; }
 
@@ -102,6 +105,7 @@ private:
     bool m_isInitialFrameSrcLoad { false };
     bool m_isContentRuleListRedirect { false };
     bool m_isFromNavigationAPI { false };
+    bool m_isCrossOriginContentRuleListRedirect { false };
 };
 
 class FrameLoadRequest : public FrameLoadRequestBase {
@@ -126,6 +130,10 @@ public:
     ResourceRequest& resourceRequest() { return m_resourceRequest; }
     const ResourceRequest& resourceRequest() const { return m_resourceRequest; }
     ResourceRequest takeResourceRequest() { return std::exchange(m_resourceRequest, { }); }
+
+    void setOriginalResourceRequest(ResourceRequest originalResourceRequest) { m_originalResourceRequest = originalResourceRequest; }
+    bool hasOriginalResourceRequest() { return !!m_originalResourceRequest; }
+    std::optional<ResourceRequest> takeOriginalResourceRequest() { return std::exchange(m_originalResourceRequest, { }); }
 
     const AtomString& frameName() const { return m_frameName; }
     void setFrameName(const AtomString& frameName) { m_frameName = frameName; }
@@ -177,6 +185,7 @@ private:
     AtomString m_frameName;
     SubstituteData m_substituteData;
     String m_clientRedirectSourceForHistory;
+    std::optional<ResourceRequest> m_originalResourceRequest;
 
     bool m_shouldCheckNewWindowPolicy { false };
     ShouldTreatAsContinuingLoad m_shouldTreatAsContinuingLoad { ShouldTreatAsContinuingLoad::No };
