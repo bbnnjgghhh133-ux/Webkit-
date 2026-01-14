@@ -33,9 +33,11 @@
     [CallWith=CurrentGlobalObject] readonly attribute ReadableStream readable;
 };
 
+typedef (MediaStreamTrack or MediaStreamTrackHandle) MediaStreamTrackOrHandle;
+
 [
     Conditional=MEDIA_STREAM&WEB_CODECS
 ] dictionary MediaStreamTrackProcessorInit {
-    required MediaStreamTrack track;
+    required MediaStreamTrackOrHandle track;
     [EnforceRange] unsigned short maxBufferSize;
 };

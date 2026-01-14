@@ -430,7 +430,7 @@ void PeerConnectionBackend::setLocalDescriptionSucceeded(std::optional<Descripti
                     return;
             }
 
-            for (auto& pair : removeList) {
+            for (auto pair : removeList) {
                 DEBUG_LOG(LOGIDENTIFIER, "Removing track "_s, pair.track->id(), " from MediaStream "_s, pair.stream->id());
                 pair.stream->privateStream().removeTrack(pair.track->privateTrack());
                 if (peerConnection.isClosed())
