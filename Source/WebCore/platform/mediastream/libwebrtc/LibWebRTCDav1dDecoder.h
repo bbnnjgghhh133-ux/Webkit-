@@ -29,7 +29,11 @@
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 
+// FIXME: Modularize WebRTC
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
 #include <webrtc/api/video_codecs/video_decoder.h>
+#pragma clang diagnostic pop
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 

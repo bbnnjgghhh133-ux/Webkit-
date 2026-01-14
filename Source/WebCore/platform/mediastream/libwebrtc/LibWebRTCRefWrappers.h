@@ -28,6 +28,10 @@
 
 #include <WebCore/LibWebRTCMacros.h>
 
+// FIXME: Modularize WebRTC
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
+
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 IGNORE_CLANG_WARNINGS_BEGIN("nullability-completeness")
 #include <webrtc/api/data_channel_interface.h>
@@ -43,6 +47,8 @@ IGNORE_CLANG_WARNINGS_BEGIN("nullability-completeness")
 #include <webrtc/api/sctp_transport_interface.h>
 IGNORE_CLANG_WARNINGS_END
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
+
+#pragma clang diagnostic pop
 
 #include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
