@@ -363,6 +363,8 @@ public:
     void allowEvaluatedURL(const WebCore::ParentalControlsURLFilterParameters&, CompletionHandler<void(bool)>&&);
 #endif
 
+    void performResponsivenessCheck();
+
 private:
     explicit NetworkProcessProxy();
 
@@ -449,6 +451,11 @@ private:
     Ref<LegacyCustomProtocolManagerProxy> protectedCustomProtocolManagerProxy() { return m_customProtocolManagerProxy; }
 #endif
 
+    enum ResponsivenessTaskType { };
+    using ResponsivenessTaskCounter = RefCounter<ResponsivenessTaskType>;
+    ResponsivenessTaskCounter::Token responsivenessTaskToken() { return m_responsivenessTaskCounter.count(); }
+    void updateResponsivenessCheck(RefCounterEvent);
+
     const std::unique_ptr<DownloadProxyMap> m_downloadProxyMap;
 
     UniqueRef<API::CustomProtocolManagerClient> m_customProtocolManagerClient;
@@ -499,6 +506,8 @@ private:
     RetainPtr<id> m_backgroundObserver;
     RetainPtr<id> m_foregroundObserver;
 #endif
+
+    ResponsivenessTaskCounter m_responsivenessTaskCounter;
 };
 
 } // namespace WebKit
