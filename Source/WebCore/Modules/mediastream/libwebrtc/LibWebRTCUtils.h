@@ -28,10 +28,14 @@
 
 #include <WebCore/ExceptionCode.h>
 #include <WebCore/RTCIceCandidateFields.h>
+// FIXME: Modularize WebRTC
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
 #include <webrtc/api/media_types.h>
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <webrtc/api/stats/rtcstats_objects.h>
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
+#pragma clang diagnostic pop
 #include <wtf/TypeCasts.h>
 #include <wtf/text/WTFString.h>
 
