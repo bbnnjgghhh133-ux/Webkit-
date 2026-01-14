@@ -34,13 +34,13 @@ namespace Style {
 WebCore::Color ColorResolver::colorApplyingColorFilter(const WebCore::Color& color) const
 {
     auto transformedColor = color;
-    m_style->appleColorFilter().transformColor(transformedColor);
+    m_style.appleColorFilter().transformColor(transformedColor);
     return transformedColor;
 }
 
 WebCore::Color ColorResolver::colorResolvingCurrentColor(const Style::Color& color) const
 {
-    return color.resolveColor(m_style->color());
+    return color.resolveColor(m_style.color());
 }
 
 WebCore::Color ColorResolver::colorResolvingCurrentColorApplyingColorFilter(const Style::Color& color) const
@@ -50,7 +50,7 @@ WebCore::Color ColorResolver::colorResolvingCurrentColorApplyingColorFilter(cons
 
 WebCore::Color ColorResolver::visitedLinkColorResolvingCurrentColor(const Style::Color& color) const
 {
-    return color.resolveColor(m_style->visitedLinkColor());
+    return color.resolveColor(m_style.visitedLinkColor());
 }
 
 WebCore::Color ColorResolver::visitedLinkColorResolvingCurrentColorApplyingColorFilter(const Style::Color& color) const
@@ -60,13 +60,13 @@ WebCore::Color ColorResolver::visitedLinkColorResolvingCurrentColorApplyingColor
 
 bool ColorResolver::visitedDependentShouldReturnUnvisitedLinkColor(OptionSet<PaintBehavior> paintBehavior) const
 {
-    if (m_style->insideLink() != InsideLink::InsideVisited)
+    if (m_style.insideLink() != InsideLink::InsideVisited)
         return true;
 
     if (paintBehavior.contains(PaintBehavior::DontShowVisitedLinks))
         return true;
 
-    if (m_style->isInSubtreeWithBlendMode())
+    if (m_style.isInSubtreeWithBlendMode())
         return true;
 
     return false;

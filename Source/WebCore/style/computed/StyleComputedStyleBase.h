@@ -447,9 +447,8 @@ constexpr auto PseudoElementTypeBits = 5;
 using PseudoStyleCache = HashMap<PseudoElementIdentifier, std::unique_ptr<RenderStyle>>;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(ComputedStyleBase);
-class ComputedStyleBase : public CanMakeCheckedPtr<ComputedStyleBase, WTF::DefaultedOperatorEqual::No, WTF::CheckedPtrDeleteCheckException::Yes> {
+class ComputedStyleBase {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(ComputedStyleBase, ComputedStyleBase);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ComputedStyleBase);
 public:
     enum CloneTag { Clone };
     enum CreateDefaultStyleTag { CreateDefaultStyle };

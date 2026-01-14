@@ -109,7 +109,6 @@ public:
 
     ComputedStyle& style() { return m_style.computedStyle(); }
     const ComputedStyle& style() const { return m_style.computedStyle(); }
-    CheckedRef<const ComputedStyle> checkedStyle() const { return style(); }
 
     RenderStyle& renderStyle() { return m_style; }
     const RenderStyle& renderStyle() const { return m_style; }

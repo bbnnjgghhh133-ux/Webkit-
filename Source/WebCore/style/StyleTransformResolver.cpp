@@ -60,8 +60,7 @@ bool TransformResolver::affectedByTransformOrigin(const ComputedStyle& style)
 
 bool TransformResolver::affectedByTransformOrigin(const RenderStyle& style)
 {
-    CheckedRef computedStyle = style.computedStyle();
-    return affectedByTransformOrigin(computedStyle);
+    return affectedByTransformOrigin(style.computedStyle());
 }
 
 bool TransformResolver::affectedByTransformOrigin() const
@@ -79,8 +78,7 @@ FloatPoint3D TransformResolver::computeTransformOrigin(const ComputedStyle& styl
 
 FloatPoint3D TransformResolver::computeTransformOrigin(const RenderStyle& style, const FloatRect& boundingBox)
 {
-    CheckedRef computedStyle = style.computedStyle();
-    return computeTransformOrigin(computedStyle, boundingBox);
+    return computeTransformOrigin(style.computedStyle(), boundingBox);
 }
 
 FloatPoint3D TransformResolver::computeTransformOrigin(const FloatRect& boundingBox) const
@@ -95,8 +93,7 @@ FloatPoint TransformResolver::computePerspectiveOrigin(const ComputedStyle& styl
 
 FloatPoint TransformResolver::computePerspectiveOrigin(const RenderStyle& style, const FloatRect& boundingBox)
 {
-    CheckedRef computedStyle = style.computedStyle();
-    return computePerspectiveOrigin(computedStyle, boundingBox);
+    return computePerspectiveOrigin(style.computedStyle(), boundingBox);
 }
 
 FloatPoint TransformResolver::computePerspectiveOrigin(const FloatRect& boundingBox) const
@@ -114,7 +111,7 @@ void TransformResolver::applyPerspective(const FloatPoint& originTranslate)
     m_transform.translate(originTranslate.x(), originTranslate.y());
 
     // 3. Multiply by the matrix that would be obtained from the perspective() transform function, where the length is provided by the value of the perspective property
-    m_transform.applyPerspective(m_style->perspective().usedPerspective());
+    m_transform.applyPerspective(m_style.perspective().usedPerspective());
 
     // 4. Translate by the negated computed X and Y values of perspective-origin
     m_transform.translate(-originTranslate.x(), -originTranslate.y());
@@ -144,22 +141,22 @@ void TransformResolver::applyCSSTransform(const TransformOperationData& transfor
 
     // 3. Translate by the computed X, Y, and Z values of translate.
     if (options.contains(Option::Translate))
-        m_style->translate().apply(m_transform, boundingBox.size());
+        m_style.translate().apply(m_transform, boundingBox.size());
 
     // 4. Rotate by the computed <angle> about the specified axis of rotate.
     if (options.contains(Option::Rotate))
-        m_style->rotate().apply(m_transform, boundingBox.size());
+        m_style.rotate().apply(m_transform, boundingBox.size());
 
     // 5. Scale by the computed X, Y, and Z values of scale.
     if (options.contains(Option::Scale))
-        m_style->scale().apply(m_transform, boundingBox.size());
+        m_style.scale().apply(m_transform, boundingBox.size());
 
     // 6. Translate and rotate by the transform specified by offset.
     if (options.contains(Option::Offset))
         applyMotionPathTransform(transformData);
 
     // 7. Multiply by each of the transform functions in transform from left to right.
-    m_style->transform().apply(m_transform, boundingBox.size());
+    m_style.transform().apply(m_transform, boundingBox.size());
 
     // 8. Translate by the negated computed X, Y and Z values of transform-origin.
     // (implemented in unapplyTransformOrigin)
@@ -185,8 +182,7 @@ void TransformResolver::applyTransform(TransformationMatrix& transform, const Co
 
 void TransformResolver::applyTransform(TransformationMatrix& transform, const RenderStyle& style, const TransformOperationData& transformData, OptionSet<Option> options)
 {
-    CheckedRef computedStyle = style.computedStyle();
-    applyTransform(transform, computedStyle, transformData, options);
+    applyTransform(transform, style.computedStyle(), transformData, options);
 }
 
 TransformationMatrix TransformResolver::computeTransform(const ComputedStyle& style, const TransformOperationData& transformData, OptionSet<Option> options)
@@ -198,23 +194,22 @@ TransformationMatrix TransformResolver::computeTransform(const ComputedStyle& st
 
 TransformationMatrix TransformResolver::computeTransform(const RenderStyle& style, const TransformOperationData& transformData, OptionSet<Option> options)
 {
-    CheckedRef computedStyle = style.computedStyle();
-    return computeTransform(computedStyle, transformData, options);
+    return computeTransform(style.computedStyle(), transformData, options);
 }
 
 void TransformResolver::applyMotionPathTransform(const TransformOperationData& transformData)
 {
-    auto offsetPath = tryPath(m_style->offsetPath(), transformData);
+    auto offsetPath = tryPath(m_style.offsetPath(), transformData);
     if (!offsetPath)
         return;
 
     auto& boundingBox = transformData.boundingBox;
 
     auto transformOrigin = computeTransformOrigin(boundingBox).xy();
-    auto transformBox = m_style->transformBox();
+    auto transformBox = m_style.transformBox();
 
-    auto offsetDistance = evaluate<float>(m_style->offsetDistance(), offsetPath->length(), ZoomNeeded { });
-    auto offsetAnchor = WTF::switchOn(m_style->offsetAnchor(),
+    auto offsetDistance = evaluate<float>(m_style.offsetDistance(), offsetPath->length(), ZoomNeeded { });
+    auto offsetAnchor = WTF::switchOn(m_style.offsetAnchor(),
         [&](const Position& position) -> std::optional<FloatPoint> {
             return evaluate<FloatPoint>(position, boundingBox.size(), ZoomNeeded { });
         },
@@ -222,8 +217,8 @@ void TransformResolver::applyMotionPathTransform(const TransformOperationData& t
             return { };
         }
     );
-    auto offsetRotate = m_style->offsetRotate().angle().value;
-    auto offsetRotateHasAuto = m_style->offsetRotate().hasAuto();
+    auto offsetRotate = m_style.offsetRotate().angle().value;
+    auto offsetRotateHasAuto = m_style.offsetRotate().hasAuto();
 
     MotionPath::applyMotionPathTransform(
         m_transform,
