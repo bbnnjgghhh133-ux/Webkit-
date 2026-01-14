@@ -49,6 +49,7 @@
 #include <JavaScriptCore/InspectorFrontendRouter.h>
 #include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/Strong.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -62,11 +63,13 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FrameInspectorController);
 FrameInspectorController::FrameInspectorController(LocalFrame& frame, PageInspectorController& parentPageController)
     : m_frame(frame)
     , m_instrumentingAgents(InstrumentingAgents::create(*this, parentPageController.instrumentingAgents()))
-    , m_injectedScriptManager(parentPageController.injectedScriptManager())
+    , m_injectedScriptManager(parentPageController.checkedInjectedScriptManager())
     , m_frontendRouter(FrontendRouter::create())
     , m_backendDispatcher(BackendDispatcher::create(m_frontendRouter.copyRef(), &parentPageController.backendDispatcher()))
     , m_executionStopwatch(Stopwatch::create())
 {
+    WTFLogAlways("#=# FrameInspectorController::FrameInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
+
     auto agentContext = frameAgentContext();
     UniqueRef consoleAgent = makeUniqueRef<FrameConsoleAgent>(agentContext);
     m_instrumentingAgents->setWebConsoleAgent(consoleAgent.ptr());
@@ -75,6 +78,8 @@ FrameInspectorController::FrameInspectorController(LocalFrame& frame, PageInspec
 
 FrameInspectorController::~FrameInspectorController()
 {
+    WTFLogAlways("#=# FrameInspectorController::~FrameInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
+
     m_instrumentingAgents->reset();
 }
 
@@ -88,11 +93,16 @@ void FrameInspectorController::deref() const
     m_frame->deref();
 }
 
+CheckedRef<WebInjectedScriptManager> FrameInspectorController::checkedInjectedScriptManager() const
+{
+    return m_injectedScriptManager.get();
+}
+
 FrameAgentContext FrameInspectorController::frameAgentContext()
 {
     AgentContext baseContext = {
         *this,
-        m_injectedScriptManager,
+        checkedInjectedScriptManager(),
         m_frontendRouter.get(),
         m_backendDispatcher
     };

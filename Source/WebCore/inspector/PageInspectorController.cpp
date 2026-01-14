@@ -92,18 +92,20 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(PageInspectorController);
 PageInspectorController::PageInspectorController(Page& page, std::unique_ptr<InspectorBackendClient>&& inspectorBackendClient)
     : m_page(page)
     , m_instrumentingAgents(InstrumentingAgents::create(*this))
-    , m_injectedScriptManager(WebInjectedScriptManager::create(*this, WebInjectedScriptHost::create()))
+    , m_injectedScriptManager(makeUniqueRef<WebInjectedScriptManager>(*this, WebInjectedScriptHost::create()))
     , m_frontendRouter(FrontendRouter::create())
     , m_backendDispatcher(BackendDispatcher::create(m_frontendRouter.copyRef()))
     , m_overlay(makeUniqueRefWithoutRefCountedCheck<InspectorOverlay>(*this, inspectorBackendClient.get()))
     , m_executionStopwatch(Stopwatch::create())
     , m_inspectorBackendClient(WTF::move(inspectorBackendClient))
 {
+    WTFLogAlways("#=# PageInspectorController::PageInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
     ASSERT_ARG(inspectorBackendClient, m_inspectorBackendClient);
 }
 
 PageInspectorController::~PageInspectorController()
 {
+    WTFLogAlways("#=# PageInspectorController::~PageInspectorController this=%p ism=%p", this, m_injectedScriptManager.ptr());
     m_instrumentingAgents->reset();
     ASSERT(!m_inspectorBackendClient);
 }
@@ -118,11 +120,16 @@ void PageInspectorController::deref() const
     m_page->deref();
 }
 
+CheckedRef<WebInjectedScriptManager> PageInspectorController::checkedInjectedScriptManager() const
+{
+    return m_injectedScriptManager.get();
+}
+
 PageAgentContext PageInspectorController::pageAgentContext()
 {
     AgentContext baseContext = {
         *this,
-        m_injectedScriptManager,
+        m_injectedScriptManager.get(),
         m_frontendRouter.get(),
         m_backendDispatcher
     };

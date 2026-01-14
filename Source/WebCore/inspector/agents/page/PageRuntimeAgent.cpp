@@ -115,13 +115,13 @@ InjectedScript PageRuntimeAgent::injectedScriptForEval(Inspector::Protocol::Erro
         if (!localMainFrame)
             return InjectedScript();
 
-        InjectedScript result = injectedScriptManager().injectedScriptFor(&mainWorldGlobalObject(*localMainFrame));
+        InjectedScript result = checkedInjectedScriptManager()->injectedScriptFor(&mainWorldGlobalObject(*localMainFrame));
         if (result.hasNoValue())
             errorString = "Internal error: main world execution context not found"_s;
         return result;
     }
 
-    InjectedScript injectedScript = injectedScriptManager().injectedScriptForId(*executionContextId);
+    InjectedScript injectedScript = checkedInjectedScriptManager()->injectedScriptForId(*executionContextId);
     if (injectedScript.hasNoValue())
         errorString = "Missing injected script for given executionContextId"_s;
     return injectedScript;
@@ -181,7 +181,7 @@ static Inspector::Protocol::Runtime::ExecutionContextType toProtocol(DOMWrapperW
 
 void PageRuntimeAgent::notifyContextCreated(const Inspector::Protocol::Network::FrameId& frameId, JSC::JSGlobalObject* globalObject, const DOMWrapperWorld& world, SecurityOrigin* securityOrigin)
 {
-    auto injectedScript = injectedScriptManager().injectedScriptFor(globalObject);
+    auto injectedScript = checkedInjectedScriptManager()->injectedScriptFor(globalObject);
     if (injectedScript.hasNoValue())
         return;
 
@@ -190,7 +190,7 @@ void PageRuntimeAgent::notifyContextCreated(const Inspector::Protocol::Network::
         name = securityOrigin->toRawString();
 
     m_frontendDispatcher->executionContextCreated(Inspector::Protocol::Runtime::ExecutionContextDescription::create()
-        .setId(injectedScriptManager().injectedScriptIdFor(globalObject))
+        .setId(checkedInjectedScriptManager()->injectedScriptIdFor(globalObject))
         .setType(toProtocol(world.type()))
         .setName(name)
         .setFrameId(frameId)
@@ -211,7 +211,7 @@ Inspector::Protocol::ErrorStringOr<std::tuple<Ref<Inspector::Protocol::Runtime::
 
 void PageRuntimeAgent::callFunctionOn(const Inspector::Protocol::Runtime::RemoteObjectId& objectId, const String& expression, RefPtr<JSON::Array>&& optionalArguments, std::optional<bool>&& doNotPauseOnExceptionsAndMuteConsole, std::optional<bool>&& returnByValue, std::optional<bool>&& generatePreview, std::optional<bool>&& emulateUserGesture, std::optional<bool>&& awaitPromise, Ref<CallFunctionOnCallback>&& callback)
 {
-    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(objectId);
+    auto injectedScript = checkedInjectedScriptManager()->injectedScriptForObjectId(objectId);
     if (injectedScript.hasNoValue()) {
         callback->sendFailure("Missing injected script for given objectId"_s);
         return;

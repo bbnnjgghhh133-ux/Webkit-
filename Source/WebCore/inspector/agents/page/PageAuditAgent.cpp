@@ -63,9 +63,9 @@ PageAuditAgent::~PageAuditAgent() = default;
 InjectedScript PageAuditAgent::injectedScriptForEval(std::optional<Inspector::Protocol::Runtime::ExecutionContextId>&& executionContextId)
 {
     if (executionContextId)
-        return injectedScriptManager().injectedScriptForId(*executionContextId);
+        return checkedInjectedScriptManager()->injectedScriptForId(*executionContextId);
     if (RefPtr localMainFrame = m_inspectedPage->localMainFrame())
-        return injectedScriptManager().injectedScriptFor(&mainWorldGlobalObject(*localMainFrame));
+        return checkedInjectedScriptManager()->injectedScriptFor(&mainWorldGlobalObject(*localMainFrame));
     return InjectedScript();
 }
 

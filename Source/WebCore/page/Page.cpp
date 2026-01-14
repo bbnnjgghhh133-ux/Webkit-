@@ -551,13 +551,13 @@ Page::~Page()
         MemoryPressureHandler::setPageCount(gNonUtilityPageCount);
     }
 
-    m_inspectorController->inspectedPageDestroyed();
-
     forEachLocalFrame([] (LocalFrame& frame) {
         frame.willDetachPage();
         frame.detachFromPage();
     });
     ASSERT(m_rootFrames.isEmpty());
+
+    m_inspectorController->inspectedPageDestroyed();
 
     if (RefPtr scrollingCoordinator = m_scrollingCoordinator)
         scrollingCoordinator->pageDestroyed();

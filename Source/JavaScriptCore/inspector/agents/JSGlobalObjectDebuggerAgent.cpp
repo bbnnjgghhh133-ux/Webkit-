@@ -55,7 +55,7 @@ InjectedScript JSGlobalObjectDebuggerAgent::injectedScriptForEval(Protocol::Erro
     }
 
     JSGlobalObject& globalObject = static_cast<JSGlobalObjectDebugger&>(debugger()).globalObject();
-    return injectedScriptManager().injectedScriptFor(&globalObject);
+    return checkedInjectedScriptManager()->injectedScriptFor(&globalObject);
 }
 
 void JSGlobalObjectDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* globalObject, const String& message)

@@ -38,14 +38,10 @@ using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebInjectedScriptManager);
 
-Ref<WebInjectedScriptManager> WebInjectedScriptManager::create(Inspector::InspectorEnvironment& environment, Ref<Inspector::InjectedScriptHost>&& host)
-{
-    return adoptRef(*new WebInjectedScriptManager(environment, WTF::move(host)));
-}
-
 WebInjectedScriptManager::WebInjectedScriptManager(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host)
     : InjectedScriptManager(environment, WTF::move(host))
 {
+    WTFLogAlways("#=# WebInjectedScriptManager::WebInjectedScriptManager this=%p env=%p", this, &environment);
 }
 
 WebInjectedScriptManager::~WebInjectedScriptManager()
@@ -66,6 +62,7 @@ void WebInjectedScriptManager::addClient()
 
 void WebInjectedScriptManager::removeClient()
 {
+    WTFLogAlways("#=# WebInjectedScriptManager::~WebInjectedScriptManager this=%p env=%p", this, m_environment.get());
     ASSERT(m_clientCount > 0);
     --m_clientCount;
     if (!m_clientCount)

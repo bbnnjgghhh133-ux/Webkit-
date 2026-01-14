@@ -71,7 +71,7 @@ InjectedScript WorkerDebuggerAgent::injectedScriptForEval(Inspector::Protocol::E
 
     // FIXME: What guarantees m_globalScope.script() is non-null?
     // FIXME: What guarantees globalScopeWrapper() is non-null?
-    return injectedScriptManager().injectedScriptFor(protectedGlobalScope()->script()->globalScopeWrapper());
+    return checkedInjectedScriptManager()->injectedScriptFor(protectedGlobalScope()->script()->globalScopeWrapper());
 }
 
 } // namespace WebCore
