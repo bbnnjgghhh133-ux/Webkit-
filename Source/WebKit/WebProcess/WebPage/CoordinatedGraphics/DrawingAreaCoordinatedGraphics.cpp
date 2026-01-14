@@ -435,7 +435,6 @@ void DrawingAreaCoordinatedGraphics::displayDidRefresh(MonotonicTime)
     displayTimerFired();
 }
 
-#if PLATFORM(GTK) || PLATFORM(WPE)
 void DrawingAreaCoordinatedGraphics::dispatchAfterEnsuringDrawing(IPC::AsyncReplyID callbackID)
 {
     m_pendingAfterDrawCallbackIDs.append(callbackID);
@@ -469,7 +468,6 @@ void DrawingAreaCoordinatedGraphics::dispatchPendingCallbacksAfterEnsuringDrawin
     send(Messages::DrawingAreaProxy::DispatchPresentationCallbacksAfterFlushingLayers(m_pendingAfterDrawCallbackIDs));
     m_pendingAfterDrawCallbackIDs.clear();
 }
-#endif
 
 #if PLATFORM(GTK)
 void DrawingAreaCoordinatedGraphics::adjustTransientZoom(double scale, FloatPoint origin)
@@ -718,9 +716,7 @@ void DrawingAreaCoordinatedGraphics::display()
         return;
     }
 
-#if PLATFORM(GTK) || PLATFORM(WPE)
     dispatchPendingCallbacksAfterEnsuringDrawing();
-#endif
 
     if (m_compositingAccordingToProxyMessages) {
         send(Messages::DrawingAreaProxy::ExitAcceleratedCompositingMode(0, WTF::move(updateInfo)));
@@ -872,7 +868,6 @@ void DrawingAreaCoordinatedGraphics::foreachRegionInDamageHistoryForTesting(Func
 }
 #endif
 
-#if PLATFORM(GTK) || PLATFORM(WPE)
 void DrawingAreaCoordinatedGraphics::fillGLInformation(RenderProcessInfo&& info, CompletionHandler<void(RenderProcessInfo&&)>&& completionHandler)
 {
     if (m_layerTreeHost)
@@ -880,6 +875,5 @@ void DrawingAreaCoordinatedGraphics::fillGLInformation(RenderProcessInfo&& info,
     else
         completionHandler(WTF::move(info));
 }
-#endif
 
 } // namespace WebKit

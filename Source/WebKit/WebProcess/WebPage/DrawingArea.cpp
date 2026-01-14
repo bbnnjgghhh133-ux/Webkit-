@@ -44,7 +44,11 @@
 #include "RemoteLayerTreeDrawingAreaMac.h"
 #include "TiledCoreAnimationDrawingArea.h"
 #elif USE(COORDINATED_GRAPHICS) || USE(TEXTURE_MAPPER)
+#if PLATFORM(PLAYSTATION) || PLATFORM(WIN)
+#include "DrawingAreaWinPlayStation.h"
+#else
 #include "DrawingAreaCoordinatedGraphics.h"
+#endif
 #endif
 #if USE(GRAPHICS_LAYER_WC)
 #include "DrawingAreaWC.h"

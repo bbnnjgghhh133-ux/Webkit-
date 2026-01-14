@@ -49,9 +49,7 @@ public:
 
     virtual ~DrawingAreaCoordinatedGraphics();
 
-#if PLATFORM(GTK) || PLATFORM(WPE)
     void fillGLInformation(RenderProcessInfo&&, CompletionHandler<void(RenderProcessInfo&&)>&&);
-#endif
 
 private:
     DrawingAreaCoordinatedGraphics(WebPage&, const WebPageCreationParameters&);
@@ -98,10 +96,8 @@ private:
     void forceUpdate() override;
     void didDiscardBackingStore() override;
 
-#if PLATFORM(GTK) || PLATFORM(WPE)
     void dispatchAfterEnsuringDrawing(IPC::AsyncReplyID) override;
     void dispatchPendingCallbacksAfterEnsuringDrawing() override;
-#endif
 
 #if ENABLE(DAMAGE_TRACKING)
     void resetDamageHistoryForTesting() override;
@@ -175,9 +171,7 @@ private:
     WebCore::FloatPoint m_transientZoomInitialOrigin;
 #endif
 
-#if PLATFORM(GTK) || PLATFORM(WPE)
     Vector<IPC::AsyncReplyID> m_pendingAfterDrawCallbackIDs;
-#endif
 };
 
 } // namespace WebKit
