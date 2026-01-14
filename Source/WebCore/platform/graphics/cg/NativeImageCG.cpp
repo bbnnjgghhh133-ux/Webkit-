@@ -32,19 +32,23 @@
 #include "GeometryUtilities.h"
 #include "GraphicsContextCG.h"
 #include "ImageBuffer.h"
+#include "Logging.h"
 #include <limits>
 #include <pal/spi/cg/CoreGraphicsSPI.h>
+#include <pal/spi/cg/ImageIOSPI.h>
+
+#include "CoreVideoSoftLink.h"
+#include "VideoToolboxSoftLink.h"
 
 namespace WebCore {
 
-
-RefPtr<NativeImage> NativeImage::create(PlatformImagePtr&& image)
+RefPtr<NativeImage> NativeImage::create(PlatformImagePtr&& image, std::optional<HDRImageGainMap>&& hdrGainMap)
 {
     if (!image)
         return nullptr;
     if (CGImageGetWidth(image.get()) > std::numeric_limits<int>::max() || CGImageGetHeight(image.get()) > std::numeric_limits<int>::max())
         return nullptr;
-    return adoptRef(*new NativeImage(WTF::move(image)));
+    return adoptRef(*new NativeImage(WTF::move(image), WTF::move(hdrGainMap)));
 }
 
 RefPtr<NativeImage> NativeImage::createTransient(PlatformImagePtr&& image)
@@ -60,6 +64,159 @@ RefPtr<NativeImage> NativeImage::createTransient(PlatformImagePtr&& image)
     image = nullptr;
     CGImageSetCachingFlags(transientImage.get(), kCGImageCachingTransient);
     return create(WTF::move(transientImage));
+}
+
+static void setDictionaryValue(CFMutableDictionaryRef dictionary, CFStringRef key, size_t value)
+{
+    auto valueNumber = adoptCF(CFNumberCreate(nullptr,  kCFNumberSInt64Type,  &value));
+    CFDictionarySetValue(dictionary, key, valueNumber.get());
+}
+
+static void setDictionaryValue(CFMutableDictionaryRef dictionary, CFStringRef key, unsigned value)
+{
+    auto valueNumber = adoptCF(CFNumberCreate(nullptr,  kCFNumberSInt32Type,  &value));
+    CFDictionarySetValue(dictionary, key, valueNumber.get());
+}
+
+static void setDictionaryValue(CFMutableDictionaryRef dictionary, CFStringRef key, float value)
+{
+    auto valueNumber = adoptCF(CFNumberCreate(nullptr, kCFNumberFloatType, &value));
+    CFDictionarySetValue(dictionary, key, valueNumber.get());
+}
+
+#if HAVE(SUPPORT_HDR_DISPLAY_APIS)
+static PlatformImagePtr applyHDRGainMap(const PlatformImagePtr& platformImage, const HDRImageGainMap& hdrGainMap)
+{
+    if (!canLoad_VideoToolbox_VTCreateCGImageFromCVPixelBuffer())
+        return nullptr;
+
+    size_t width = CGImageGetWidth(platformImage.get());
+    size_t height = CGImageGetHeight(platformImage.get());
+
+    auto platformMetadata = hdrGainMap.metadata.get();
+    auto platformHDRGainMap = hdrGainMap.gainMap.get();
+    auto platformColorSpace = hdrGainMap.colorSpace.platformColorSpace();
+
+    // Create sourceBuffer.
+
+    auto sourceSurface = IOSurface::createFromImage(nullptr, platformImage.get());
+    if (!sourceSurface) {
+        RELEASE_LOG_ERROR(Images, "applyHDRGainMap() failed with inputSurface=%p", sourceSurface.get());
+        return nullptr;
+    }
+
+    CVPixelBufferRef sourceBuffer;
+    CFDictionaryRef sourceBufferAttributes = nullptr;
+
+    auto status = CVPixelBufferCreateWithIOSurface(kCFAllocatorDefault, sourceSurface->surface(), sourceBufferAttributes, &sourceBuffer);
+
+    auto sourceBufferPtr = adoptCF(sourceBuffer);
+    if (status != kCVReturnSuccess || !sourceBufferPtr) {
+        RELEASE_LOG_ERROR(Images, "applyHDRGainMap() failed with status=%d and sourceBuffer=%p", static_cast<int>(status), sourceBufferPtr.get());
+        return nullptr;
+    }
+
+    // CCreate targetBufferAttributes.
+
+    unsigned sourcePixelFormat = kCVPixelFormatType_32BGRA;
+    RetainPtr colorSpace = CGImageGetColorSpace(platformImage.get());
+
+    RetainPtr sourceAttributesPtr = adoptCF(CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+    setDictionaryValue(sourceAttributesPtr.get(), kCVPixelBufferWidthKey, width);
+    setDictionaryValue(sourceAttributesPtr.get(), kCVPixelBufferHeightKey, height);
+    setDictionaryValue(sourceAttributesPtr.get(), kCVPixelBufferPixelFormatTypeKey, sourcePixelFormat);
+    CFDictionarySetValue(sourceAttributesPtr.get(), kCVImageBufferCGColorSpaceKey, colorSpace.get());
+
+    unsigned targetPixelFormat = 'l64r'; // *** kCVPixelFormatType_64RGBAHalf;
+    float targetHeadRoom = 4.92; // FIXME: get the headroom from the metadata
+    CFStringRef targetColorSpace = kCGColorSpaceDisplayP3_PQ;
+
+    RetainPtr targetOptionsPtr = adoptCF(CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+    setDictionaryValue(targetOptionsPtr.get(), kCVPixelBufferPixelFormatTypeKey, targetPixelFormat);
+    setDictionaryValue(targetOptionsPtr.get(), kCGTargetHeadroom, targetHeadRoom);
+    CFDictionarySetValue(targetOptionsPtr.get(), kCGTargetColorSpace, targetColorSpace); // *** output should be PQ
+
+    CFDictionaryRef targetBufferAttributes = nullptr;
+    status = CGImageCreatePixelBufferAttributesForHDRTarget(kCGImageHDRTargetHDR, sourceAttributesPtr.get(), targetOptionsPtr.get(), &targetBufferAttributes);
+
+    auto targetBufferAttributesPtr = adoptCF(targetBufferAttributes);
+    if (status != kCVReturnSuccess || !targetBufferAttributesPtr) {
+        RELEASE_LOG_ERROR(Images, "applyHDRGainMap() failed with status=%d, targetBufferAttributes=%p", static_cast<int>(status), targetBufferAttributesPtr.get());
+        return nullptr;
+    }
+
+    // CCreate targetBuffer.
+
+    CVPixelBufferRef targetBuffer = nullptr;
+    status = CVPixelBufferCreate(
+        kCFAllocatorDefault,
+        width,
+        height,
+        targetPixelFormat,
+        targetBufferAttributesPtr.get(),
+        &targetBuffer);
+
+    auto targetBufferPtr = adoptCF(targetBuffer);
+    if (status != kCVReturnSuccess || !targetBuffer) {
+        RELEASE_LOG_ERROR(Images, "CVPixelBufferCreate() failed with status=%d and targetBuffer=%p", static_cast<int>(status), targetBufferPtr.get());
+        return nullptr;
+    }
+
+    // Set sRGB color space on gain map if it doesn't have one
+#if HAVE(CVBUFFERCOPYATTACHMENTS)
+    RetainPtr ouputColorSpaceRef = adoptCF(CVBufferCopyAttachment(targetBufferPtr.get(), kCVImageBufferCGColorSpaceKey, nullptr));
+#else
+    RetainPtr ouputColorSpaceRef = adoptCF(CVBufferGetAttachment(targetBufferPtr.get(), kCVImageBufferCGColorSpaceKey, nullptr));
+#endif
+    RetainPtr outputColorSpace = static_cast<CGColorSpaceRef>(const_cast<void*>(ouputColorSpaceRef.get()));
+    if (!outputColorSpace) {
+        if (RetainPtr pqColorSpace = adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3_PQ)))
+            CVBufferSetAttachment(targetBufferPtr.get(), kCVImageBufferCGColorSpaceKey, pqColorSpace.get(), kCVAttachmentMode_ShouldPropagate);
+    }
+
+    // CCreate gainMapOptionsPtr.
+
+    RetainPtr gainMapOptionsPtr = adoptCF(CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+    CFDictionarySetValue(gainMapOptionsPtr.get(), kCGImageAuxiliaryDataRepresentation, kCGImageAuxiliaryDataRepresentationPixelBuffer);
+    CFDictionarySetValue(gainMapOptionsPtr.get(), kCGImageAuxiliaryDataIncludeMeteorPlusMetadata, kCFBooleanTrue);
+    CFDictionarySetValue(gainMapOptionsPtr.get(), kCGGenerateFlexGTC, kCFBooleanTrue);
+    CFDictionarySetValue(gainMapOptionsPtr.get(), kCGImageAuxiliaryDataInfoMetadata, platformMetadata);
+    CFDictionarySetValue(gainMapOptionsPtr.get(), kCGFlexRangeAlternateColorSpace, platformColorSpace);
+
+    // CCreate targetPlatformImage.
+
+    status = CGImageApplyHDRGainMap(sourceBufferPtr.get(), platformHDRGainMap, targetBufferPtr.get(), gainMapOptionsPtr.get());
+    if (status != kCVReturnSuccess) {
+        RELEASE_LOG_ERROR(Images, "CGImageApplyHDRGainMap() failed with status=%d", static_cast<int>(status));
+        return nullptr;
+    }
+
+    CGImageRef targetPlatformImage = nullptr;
+    status = VTCreateCGImageFromCVPixelBuffer(targetBufferPtr.get(), nullptr, &targetPlatformImage);
+    auto targetPlatformImagePtr = adoptCF(targetPlatformImage);
+    if (status != kCVReturnSuccess || !targetPlatformImage) {
+        RELEASE_LOG_ERROR(Images, "VTCreateCGImageFromCVPixelBuffer() failed with status=%d and targetPlatformImage=%p", static_cast<int>(status), targetPlatformImagePtr.get());
+        return nullptr;
+    }
+
+    return WTF::move(targetPlatformImagePtr);
+}
+#endif
+
+const PlatformImagePtr& NativeImage::platformImageForDrawing() const
+{
+    if (!m_hdrGainMap)
+        return m_platformImage;
+
+#if HAVE(SUPPORT_HDR_DISPLAY_APIS)
+    PlatformImagePtr platformImage = applyHDRGainMap(m_platformImage, *m_hdrGainMap);
+    m_hdrGainMap = std::nullopt;
+
+    if (platformImage)
+        const_cast<NativeImage&>(*this).replacePlatformImage(WTF::move(platformImage));
+#endif
+
+    return m_platformImage;
 }
 
 IntSize NativeImage::size() const
@@ -117,7 +274,6 @@ void NativeImage::clearSubimages()
     CGSubimageCacheWithTimer::clearImage(platformImage().get());
 #endif
 }
-
 
 } // namespace WebCore
 

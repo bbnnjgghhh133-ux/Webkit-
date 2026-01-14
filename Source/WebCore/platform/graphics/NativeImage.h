@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2004-2025 Apple Inc. All rights reserved.
+ * Copyright (C) 2004-2026 Apple Inc. All rights reserved.
  * Copyright (C) 2007-2008 Torch Mobile, Inc.
  * Copyright (C) 2012 Company 100 Inc.
  *
@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <WebCore/HDRImageGainMap.h>
 #include <WebCore/ImageTypes.h>
 #include <WebCore/PlatformExportMacros.h>
 #include <WebCore/PlatformImage.h>
@@ -58,7 +59,7 @@ public:
     // Creates a NativeImage that is intended to be drawn once or only few times. Signals the platform to avoid generating any caches for the image.
     static WEBCORE_EXPORT RefPtr<NativeImage> createTransient(PlatformImagePtr&&, GrDirectContext* = nullptr);
 #else
-    static WEBCORE_EXPORT RefPtr<NativeImage> create(PlatformImagePtr&&);
+    static WEBCORE_EXPORT RefPtr<NativeImage> create(PlatformImagePtr&&, std::optional<HDRImageGainMap>&& = std::nullopt);
     // Creates a NativeImage that is intended to be drawn once or only few times. Signals the platform to avoid generating any caches for the image.
     static WEBCORE_EXPORT RefPtr<NativeImage> createTransient(PlatformImagePtr&&);
 #endif
@@ -66,6 +67,8 @@ public:
     WEBCORE_EXPORT virtual ~NativeImage();
 
     WEBCORE_EXPORT virtual const PlatformImagePtr& platformImage() const;
+    WEBCORE_EXPORT const PlatformImagePtr& platformImageForDrawing() const;
+    WEBCORE_EXPORT const std::optional<HDRImageGainMap>& hdrGainMap() const;
     WEBCORE_EXPORT virtual IntSize size() const;
     WEBCORE_EXPORT virtual bool hasAlpha() const;
     std::optional<Color> singlePixelSolidColor() const;
@@ -99,12 +102,13 @@ protected:
 #if USE(SKIA)
     WEBCORE_EXPORT NativeImage(PlatformImagePtr&&, GrDirectContext* = nullptr);
 #else
-    WEBCORE_EXPORT NativeImage(PlatformImagePtr&&);
+    WEBCORE_EXPORT NativeImage(PlatformImagePtr&&, std::optional<HDRImageGainMap>&& = std::nullopt);
 #endif
 
     void computeHeadroom();
 
     mutable PlatformImagePtr m_platformImage;
+    mutable std::optional<HDRImageGainMap> m_hdrGainMap;
     mutable Headroom m_headroom { Headroom::None };
     mutable WeakHashSet<RenderingResourceObserver> m_observers;
     RenderingResourceIdentifier m_renderingResourceIdentifier { RenderingResourceIdentifier::generate() };

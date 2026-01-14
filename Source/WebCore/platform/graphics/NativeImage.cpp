@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2025 Apple Inc. All rights reserved.
+ * Copyright (C) 2020-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -37,11 +37,11 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NativeImage);
 
 #if !USE(CG) && !USE(SKIA)
-RefPtr<NativeImage> NativeImage::create(PlatformImagePtr&& platformImage)
+RefPtr<NativeImage> NativeImage::create(PlatformImagePtr&& platformImage, std::optional<HDRImageGainMap>&& hdrGainMap)
 {
     if (!platformImage)
         return nullptr;
-    return adoptRef(*new NativeImage(WTF::move(platformImage)));
+    return adoptRef(*new NativeImage(WTF::move(platformImage), WTF::move(hdrGainMap)));
 }
 
 RefPtr<NativeImage> NativeImage::createTransient(PlatformImagePtr&& image)
@@ -51,8 +51,9 @@ RefPtr<NativeImage> NativeImage::createTransient(PlatformImagePtr&& image)
 #endif
 
 #if !USE(SKIA)
-NativeImage::NativeImage(PlatformImagePtr&& platformImage)
+NativeImage::NativeImage(PlatformImagePtr&& platformImage, std::optional<HDRImageGainMap>&& hdrGainMap)
     : m_platformImage(WTF::move(platformImage))
+    , m_hdrGainMap(WTF::move(hdrGainMap))
 {
     computeHeadroom();
 }
@@ -67,6 +68,18 @@ NativeImage::~NativeImage()
 const PlatformImagePtr& NativeImage::platformImage() const
 {
     return m_platformImage;
+}
+
+#if !USE(CG)
+const PlatformImagePtr& NativeImage::platformImageForDrawing() const
+{
+    return platformImage();
+}
+#endif
+
+const std::optional<HDRImageGainMap>& NativeImage::hdrGainMap() const
+{
+    return m_hdrGainMap;
 }
 
 bool NativeImage::hasHDRContent() const
