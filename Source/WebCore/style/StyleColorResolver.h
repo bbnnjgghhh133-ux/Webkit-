@@ -71,7 +71,7 @@ public:
 protected:
     bool visitedDependentShouldReturnUnvisitedLinkColor(OptionSet<PaintBehavior>) const;
 
-    const CheckedRef<const ComputedStyleProperties> m_style;
+    const ComputedStyleProperties& m_style;
 };
 
 // Property specialized resolver. Can perform visited link color specific resolutions that the non-specialized resolver cannot.
@@ -104,17 +104,17 @@ template<typename ColorTraits>
 WebCore::Color ColorPropertyResolver<ColorTraits>::colorResolvingCurrentColor() const
 {
     if constexpr (std::same_as<ColorTraits, ColorPropertyTraits<PropertyNameConstant<CSSPropertyColor>>>)
-        return m_style->color();
+        return m_style.color();
     else if constexpr (ImplementsColorResolvingCurrentColor<ColorTraits>)
         return ColorTraits::colorResolvingCurrentColor(m_style);
     else
-        return ColorTraits::color(m_style).resolveColor(m_style->color());
+        return ColorTraits::color(m_style).resolveColor(m_style.color());
 }
 
 template<typename ColorTraits>
 WebCore::Color ColorPropertyResolver<ColorTraits>::colorResolvingCurrentColorApplyingColorFilter() const
 {
-    if (m_style->appleColorFilter().isNone())
+    if (m_style.appleColorFilter().isNone())
         return colorResolvingCurrentColor();
     return colorApplyingColorFilter(colorResolvingCurrentColor());
 }
@@ -124,17 +124,17 @@ WebCore::Color ColorPropertyResolver<ColorTraits>::visitedLinkColorResolvingCurr
     requires (ImplementsVisitedLinkColor<ColorTraits>)
 {
     if constexpr (std::same_as<ColorTraits, ColorPropertyTraits<PropertyNameConstant<CSSPropertyColor>>>)
-        return m_style->visitedLinkColor();
+        return m_style.visitedLinkColor();
     else if constexpr (ImplementsVisitedLinkColorResolvingCurrentColor<ColorTraits>)
         return ColorTraits::visitedLinkColorResolvingCurrentColor(m_style);
     else
-        return ColorTraits::visitedLinkColor(m_style).resolveColor(m_style->visitedLinkColor());
+        return ColorTraits::visitedLinkColor(m_style).resolveColor(m_style.visitedLinkColor());
 }
 
 template<typename ColorTraits>
 WebCore::Color ColorPropertyResolver<ColorTraits>::visitedLinkColorResolvingCurrentColorApplyingColorFilter() const requires (ImplementsVisitedLinkColor<ColorTraits>)
 {
-    if (m_style->appleColorFilter().isNone())
+    if (m_style.appleColorFilter().isNone())
         return visitedLinkColorResolvingCurrentColor();
     return colorApplyingColorFilter(visitedLinkColorResolvingCurrentColor());
 }
@@ -165,7 +165,7 @@ WebCore::Color ColorPropertyResolver<ColorTraits>::visitedDependentColor(OptionS
 template<typename ColorTraits>
 WebCore::Color ColorPropertyResolver<ColorTraits>::visitedDependentColorApplyingColorFilter(OptionSet<PaintBehavior> paintBehavior) const
 {
-    if (m_style->appleColorFilter().isNone())
+    if (m_style.appleColorFilter().isNone())
         return visitedDependentColor(paintBehavior);
     return colorApplyingColorFilter(visitedDependentColor(paintBehavior));
 }

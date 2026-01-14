@@ -92,7 +92,7 @@ private:
     void applyMotionPathTransform(const TransformOperationData&);
 
     TransformationMatrix& m_transform;
-    const CheckedRef<const ComputedStyle> m_style;
+    const ComputedStyle& m_style;
 };
 
 } // namespace Style

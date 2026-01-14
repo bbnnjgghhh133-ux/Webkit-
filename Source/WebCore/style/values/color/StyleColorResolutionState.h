@@ -40,7 +40,7 @@ enum class ForVisitedLink : bool;
 
 struct ColorResolutionState {
     Ref<const Document> document;
-    CheckedRef<const ComputedStyle> style;
+    const ComputedStyle& style;
     CSSToLengthConversionData conversionData;
     ForVisitedLink forVisitedLink;
 
