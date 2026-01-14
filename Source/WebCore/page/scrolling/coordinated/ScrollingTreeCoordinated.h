@@ -49,6 +49,9 @@ private:
     void applyLayerPositionsInternal() final;
     void didCompleteRenderingUpdate() final;
 
+    // ScrollingTree
+    void hasNodeWithAnimatedScrollChanged(bool /* hasNodeWithAnimatedScroll */) final;
+
     RefPtr<ScrollingTreeNode> scrollingNodeForPoint(FloatPoint) final;
 };
 
