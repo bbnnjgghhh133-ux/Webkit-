@@ -82,6 +82,9 @@ LLVM_DIR = 'llvm-project'
 STATIC_ANALYSIS_ARCHIVE_PATH = '/tmp/static-analysis.zip'
 SHOULD_FILTER_LOGS = load_password('SHOULD_FILTER_LOGS', default=True)
 SHOULD_LOAD_CONTRIBUTORS_FROM_NETWORK = load_password('SHOULD_FILTER_LOGS', default=True)
+SUFFIX_WITHOUT_CHANGE = '-without-change'
+MACOS_SEQUOIA_TRIGGER = 'macos-sequoia-release-build-ews'
+MACOS_SEQUOIA_BUILDER_NAME = 'macOS-Sequoia-Release-Build-EWS'
 
 if CURRENT_HOSTNAME in EWS_BUILD_HOSTNAMES:
     CURRENT_HOSTNAME = 'ews-build.webkit.org'
@@ -3417,6 +3420,16 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin):
                         pull_request=bool(self.getProperty('github.number')),
                     ))
 
+                    builder_name = self.getProperty('buildername', '')
+                    if builder_name in [MACOS_SEQUOIA_BUILDER_NAME]:
+                        steps_to_add.extend([
+                            RevertAppliedChanges(),
+                            ValidateChange(verifyBugClosed=False, addURLs=False),
+                            CompileWebKitWithoutChange(),
+                            GenerateS3URL(f"{self.getProperty('fullPlatform')}-{self.getProperty('archForUpload')}-{self.getProperty('configuration')}{SUFFIX_WITHOUT_CHANGE}"),
+                            UploadFileToS3(f"WebKitBuild/{self.getProperty('configuration')}.zip", links={self.name: 'Archive without change'}),
+                        ])
+
         # Using a single addStepsAfterCurrentStep because of https://github.com/buildbot/buildbot/issues/4874
         self.build.addStepsAfterCurrentStep(steps_to_add)
 
@@ -4353,17 +4366,22 @@ class RunWebKitTests(shell.Test, AddToLogMixin, ShellMixin):
                     KillOldProcesses(),
                     ReRunWebKitTests(),
                 ]
-            else:
-                if platform != 'win':
-                    steps_to_add += [
-                        RevertAppliedChanges(),
-                        CleanWorkingDirectory(),
-                        ValidateChange(verifyBugClosed=False, addURLs=False),
-                        CompileWebKitWithoutChange(retry_build_on_failure=True),
-                        ValidateChange(verifyBugClosed=False, addURLs=False),
-                        KillOldProcesses(),
-                        RunWebKitTestsWithoutChange(),
-                    ]
+            elif platform != 'win':
+                steps_to_add += [
+                    RevertAppliedChanges(),
+                    CleanWorkingDirectory(),
+                    ValidateChange(verifyBugClosed=False, addURLs=False)
+                ]
+                triggered_by = self.getProperty('triggered_by', [])
+                if MACOS_SEQUOIA_TRIGGER in triggered_by:
+                    steps_to_add.extend([DownloadBuiltProduct(suffix=SUFFIX_WITHOUT_CHANGE), ExtractBuiltProduct()])
+                else:
+                    steps_to_add.append(CompileWebKitWithoutChange(retry_build_on_failure=True))
+
+                steps_to_add += [
+                    ValidateChange(verifyBugClosed=False, addURLs=False),
+                    KillOldProcesses(),
+                    RunWebKitTestsWithoutChange(),
         self.build.addStepsAfterCurrentStep(steps_to_add)
 
         return rc
@@ -4535,7 +4553,14 @@ class ReRunWebKitTests(RunWebKitTests):
                     RevertAppliedChanges(),
                     CleanWorkingDirectory(),
                     ValidateChange(verifyBugClosed=False, addURLs=False),
-                    CompileWebKitWithoutChange(retry_build_on_failure=True),
+                ]
+                triggered_by = self.getProperty('triggered_by', [])
+                if MACOS_SEQUOIA_TRIGGER in triggered_by:
+                    steps_to_add.extend([DownloadBuiltProduct(suffix=SUFFIX_WITHOUT_CHANGE), ExtractBuiltProduct()])
+                else:
+                    steps_to_add.append(CompileWebKitWithoutChange(retry_build_on_failure=True))
+
+                steps_to_add += [
                     ValidateChange(verifyBugClosed=False, addURLs=False),
                     KillOldProcesses(),
                     RunWebKitTestsWithoutChange()
@@ -5859,7 +5884,13 @@ class ReRunAPITests(RunAPITests):
             self.steps_to_add.append(InstallWpeDependencies())
         elif platform == 'gtk':
             self.steps_to_add.append(InstallGtkDependencies())
-        self.steps_to_add.append(CompileWebKitWithoutChange(retry_build_on_failure=True))
+
+        triggered_by = self.getProperty('triggered_by', [])
+        if MACOS_SEQUOIA_TRIGGER in triggered_by:
+            self.steps_to_add.extend([DownloadBuiltProduct(suffix=SUFFIX_WITHOUT_CHANGE), ExtractBuiltProduct()])
+        else:
+            self.steps_to_add.append(CompileWebKitWithoutChange(retry_build_on_failure=True))
+
         self.steps_to_add.append(ValidateChange(verifyBugClosed=False, addURLs=False))
         self.steps_to_add.append(KillOldProcesses())
         self.steps_to_add.append(RunAPITestsWithoutChange())
