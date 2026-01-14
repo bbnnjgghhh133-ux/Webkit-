@@ -115,6 +115,8 @@ Ref<Document> XSLTProcessor::createDocumentFromSource(const String& sourceString
 
 RefPtr<Document> XSLTProcessor::transformToDocument(Node& sourceNode)
 {
+    sourceNode.document().logXSLTDeprecationWarningIfNeeded();
+
     String resultMIMEType;
     String resultString;
     String resultEncoding;
@@ -125,6 +127,8 @@ RefPtr<Document> XSLTProcessor::transformToDocument(Node& sourceNode)
 
 RefPtr<DocumentFragment> XSLTProcessor::transformToFragment(Node& sourceNode, Document& outputDocument)
 {
+    outputDocument.logXSLTDeprecationWarningIfNeeded();
+
     String resultMIMEType;
     String resultString;
     String resultEncoding;
