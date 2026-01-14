@@ -137,12 +137,6 @@ void CredentialRequestCoordinator::presentPicker(const Document& document, Crede
         return;
     }
 
-    if (!canPresentDigitalCredentialsUI()) {
-        LOG(DigitalCredentials, "There's no digital credentials UI available.");
-        promise.reject(Exception { ExceptionCode::NotSupportedError, "Digital credentials are not supported."_s });
-        return;
-    }
-
     if (m_state != PickerState::Idle) {
         LOG(DigitalCredentials, "A credential picker operation is already in progress");
         promise.reject(Exception {
