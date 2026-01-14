@@ -27,6 +27,7 @@
 
 #include <WebCore/Cursor.h>
 #include <WebCore/DragActions.h>
+#include <WebCore/DragEventTargetData.h>
 #include <WebCore/FocusDirection.h>
 #include <WebCore/HitTestRequest.h>
 #include <WebCore/ImmediateActionStage.h>
@@ -78,6 +79,7 @@ class AutoscrollController;
 class ContainerNode;
 class DataTransfer;
 class Document;
+class DragData;
 class Element;
 class Event;
 class EventTarget;
@@ -190,7 +192,7 @@ public:
     };
     DragTargetResponse updateDragAndDrop(const PlatformMouseEvent&, const std::function<std::unique_ptr<Pasteboard>()>&, OptionSet<DragOperation>, bool draggingFiles);
     void cancelDragAndDrop(const PlatformMouseEvent&, std::unique_ptr<Pasteboard>&&, OptionSet<DragOperation>, bool draggingFiles);
-    bool performDragAndDrop(const PlatformMouseEvent&, std::unique_ptr<Pasteboard>&&, OptionSet<DragOperation>, bool draggingFiles);
+    bool performDragAndDrop(const PlatformMouseEvent&, std::unique_ptr<Pasteboard>&&, OptionSet<DragOperation>, bool draggingFiles, const HitTestResult&, WebCore::DragData&&, DragEventTargetData&);
     void updateDragStateAfterEditDragIfNeeded(Element& rootEditableElement);
     static Element* draggedElement();
     static RefPtr<Element> protectedDraggedElement();
