@@ -584,6 +584,9 @@ void ElementRuleCollector::collectMatchingRulesForListSlow(const RuleSet::RuleDa
         if (!ruleData.isEnabled()) [[unlikely]]
             continue;
 
+        if (!m_pseudoElementRequest && complexSelectorMatchesOnlyPseudoElement(*ruleData.selector()))
+            continue;
+
         if (!ruleData.canMatchPseudoElement() && m_pseudoElementRequest)
             continue;
 
