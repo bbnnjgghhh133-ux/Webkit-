@@ -450,6 +450,21 @@ static std::optional<LayoutRect> computeClippedRectInRootContentsSpace(const Lay
     return computeClippedRectInRootContentsSpace(*absoluteClippedRect, targetSecurityOrigin, enclosingFrame.get(), WTF::move(scrollMargin));
 }
 
+// Given a rectangle in the absolute coordinate space of the main frame,
+// adjust it to be in the absolute coordinate space of the child frame.
+// This should only use information available with Site Isolation enabled.
+static FloatRect mainFrameAbsoluteRectToChildFrameAbsolute(const Frame& child, FloatRect rect)
+{
+    if (RefPtr parentFrame = child.tree().parent()) {
+        auto parentAbsoluteRect = mainFrameAbsoluteRectToChildFrameAbsolute(*parentFrame, rect);
+        parentAbsoluteRect.moveBy(-child.virtualView()->location());
+        parentAbsoluteRect.moveBy(child.virtualView()->documentScrollPositionRelativeToViewOrigin());
+        return parentAbsoluteRect;
+    }
+
+    return rect;
+};
+
 auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRegistration& registration, FrameView& hostFrameView, Element& target, ApplyRootMargin applyRootMargin) const -> IntersectionObservationState
 {
     bool isFirstObservation = !registration.previousThresholdIndex;
@@ -575,14 +590,13 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
         intersectionState.absoluteTargetRect = targetRenderer->localToAbsoluteQuad(FloatRect(localTargetBounds)).boundingBox();
 
     if (intersectionState.isIntersecting) {
-        // If implicit root, rootLocalIntersectionRect is already in absolute coordinates.
-        auto rootAbsoluteIntersectionRect = root() ? rootRenderer->localToAbsoluteQuad(rootLocalIntersectionRect).boundingBox() : rootLocalIntersectionRect;
-
-        if (rootRenderer && &targetRenderer->frame() == &rootRenderer->frame())
-            intersectionState.absoluteIntersectionRect = rootAbsoluteIntersectionRect;
-        else {
-            auto rootViewIntersectionRect = hostFrameView.contentsToView(rootAbsoluteIntersectionRect);
-            intersectionState.absoluteIntersectionRect = targetRenderer->view().frameView().rootViewToContents(rootViewIntersectionRect);
+        if (root()) {
+            // If explicit root, rootLocalIntersectionRect is in the coordinate space of the root element.
+            ASSERT(rootRenderer && &targetRenderer->frame() == &rootRenderer->frame());
+            intersectionState.absoluteIntersectionRect = rootRenderer->localToAbsoluteQuad(rootLocalIntersectionRect).boundingBox();
+        } else {
+            // If implicit root (root is main frame), rootLocalIntersectionRect is in absolute coordinates of the main frame.
+            intersectionState.absoluteIntersectionRect = mainFrameAbsoluteRectToChildFrameAbsolute(targetRenderer->view().frame(), rootLocalIntersectionRect);
         }
 
         intersectionState.isIntersecting = intersectionState.absoluteIntersectionRect->edgeInclusiveIntersect(*intersectionState.absoluteTargetRect);
