@@ -256,6 +256,9 @@ void LayerTreeHost::renderingUpdateRunLoopObserverFired()
     if (m_isWaitingForRenderer)
         return;
 
+    if (m_isUpdatingRendering)
+        return;
+
     updateRendering();
 }
 
