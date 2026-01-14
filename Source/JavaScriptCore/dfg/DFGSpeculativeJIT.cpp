@@ -9637,9 +9637,10 @@ void SpeculativeJIT::compileArraySplice(Node* node)
 
 void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
 {
-    ASSERT(node->op() == ArrayIndexOf || node->op() == ArrayIncludes);
+    ASSERT(node->op() == ArrayIndexOf || node->op() == ArrayIncludes || node->op() == ArrayLastIndexOf);
 
     bool isArrayIncludes = node->op() == ArrayIncludes;
+    bool isArrayLastIndexOf = node->op() == ArrayLastIndexOf;
 
     StorageOperand storage(this, m_graph.varArgChild(node, node->numChildren() == 3 ? 2 : 3));
     GPRTemporary index(this);
@@ -9651,10 +9652,19 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
 
     load32(Address(storageGPR, Butterfly::offsetOfPublicLength()), lengthGPR);
 
-    if (node->numChildren() == 4)
+    if (node->numChildren() == 4) {
         emitPopulateSliceIndex(m_graph.varArgChild(node, 2), std::nullopt, lengthGPR, indexGPR);
-    else
-        move(TrustedImm32(0), indexGPR);
+        if (isArrayLastIndexOf) {
+            auto indexInRange = branch32(LessThan, indexGPR, lengthGPR);
+            sub32(lengthGPR, TrustedImm32(1), indexGPR);
+            indexInRange.link(this);
+        }
+    } else {
+        if (isArrayLastIndexOf)
+            sub32(lengthGPR, TrustedImm32(1), indexGPR);
+        else
+            move(TrustedImm32(0), indexGPR);
+    }
 
     Edge& searchElementEdge = m_graph.varArgChild(node, 1);
     switch (searchElementEdge.useKind()) {
@@ -9668,11 +9678,18 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             zeroExtend32ToWord(indexGPR, indexGPR);
 
             auto loop = label();
-            auto notFound = branch32(Equal, indexGPR, lengthGPR);
+            Jump notFound;
+            if (isArrayLastIndexOf)
+                notFound = branch32(LessThan, indexGPR, TrustedImm32(0));
+            else
+                notFound = branch32(Equal, indexGPR, lengthGPR);
 
             auto found = emitCompare();
 
-            add32(TrustedImm32(1), indexGPR);
+            if (isArrayLastIndexOf)
+                sub32(TrustedImm32(1), indexGPR);
+            else
+                add32(TrustedImm32(1), indexGPR);
             jump().linkTo(loop, this);
 
             if (isArrayIncludes) {
@@ -9734,10 +9751,17 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         zeroExtend32ToWord(indexGPR, indexGPR);
 
         auto loop = label();
-        auto notFound = branch32(Equal, indexGPR, lengthGPR);
+        Jump notFound;
+        if (isArrayLastIndexOf)
+            notFound = branch32(LessThan, indexGPR, TrustedImm32(0));
+        else
+            notFound = branch32(Equal, indexGPR, lengthGPR);
         loadDouble(BaseIndex(storageGPR, indexGPR, TimesEight), tempFPR);
         auto found = branchDouble(DoubleEqualAndOrdered, tempFPR, searchElementFPR);
-        add32(TrustedImm32(1), indexGPR);
+        if (isArrayLastIndexOf)
+            sub32(TrustedImm32(1), indexGPR);
+        else
+            add32(TrustedImm32(1), indexGPR);
         jump().linkTo(loop, this);
 
         if (isArrayIncludes) {
@@ -9771,6 +9795,9 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         if (isArrayIncludes) {
             callOperation(operationArrayIncludesString, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementGPR, indexGPR);
             unblessedBooleanResult(lengthGPR, node);
+        } else if (isArrayLastIndexOf) {
+            callOperation(operationArrayLastIndexOfString, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementGPR, indexGPR);
+            strictInt32Result(lengthGPR, node);
         } else {
             callOperation(operationArrayIndexOfString, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementGPR, indexGPR);
             strictInt32Result(lengthGPR, node);
@@ -9799,7 +9826,7 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
 
         JumpList slowCase;
 
-        auto operation = operationArrayIndexOfString;
+        auto indexOfOperation = operationArrayIndexOfString;
 
         auto isCopyOnWriteArrayWithContiguous = [&]() {
             Edge& baseEdge = m_graph.varArgChild(node, 0);
@@ -9815,7 +9842,7 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         };
 
         if (isCopyOnWriteArrayWithContiguous()) {
-            operation = operationCopyOnWriteArrayIndexOfString;
+            indexOfOperation = operationCopyOnWriteArrayIndexOfString;
             loadLinkableConstant(LinkableConstant(*this, vm().cellButterflyOnlyAtomStringsStructure.get()), compareLengthGPR);
             emitEncodeStructureID(compareLengthGPR, compareLengthGPR);
             addPtr(TrustedImm32(-static_cast<ptrdiff_t>(JSCellButterfly::offsetOfData())), storageGPR, leftStringGPR);
@@ -9837,11 +9864,18 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
 #endif
             Label loop = label();
 
-            Jump notFound = branch32(Equal, indexGPR, lengthGPR);
+            Jump notFound;
+            if (isArrayLastIndexOf)
+                notFound = branch32(LessThan, indexGPR, TrustedImm32(0));
+            else
+                notFound = branch32(Equal, indexGPR, lengthGPR);
 
             JumpList found = emitCompare();
 
-            add32(TrustedImm32(1), indexGPR);
+            if (isArrayLastIndexOf)
+                sub32(TrustedImm32(1), indexGPR);
+            else
+                add32(TrustedImm32(1), indexGPR);
             jump().linkTo(loop, this);
 
             if (isArrayIncludes) {
@@ -9919,7 +9953,7 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             unblessedBooleanResult(indexGPR, node);
         } else {
             addSlowPathGenerator(slowPathCall(
-                slowCase, this, operation,
+                slowCase, this, isArrayLastIndexOf ? operationArrayLastIndexOfString : indexOfOperation,
                 indexGPR, LinkableConstant::globalObject(*this, node),
                 storageGPR, searchElementGPR, indexGPR
             ));
@@ -9944,6 +9978,9 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         if (isArrayIncludes) {
             callOperationWithoutExceptionCheck(operationArrayIncludesNonStringIdentityValueContiguous, lengthGPR, storageGPR, valueRegs, indexGPR);
             unblessedBooleanResult(lengthGPR, node);
+        } else if (isArrayLastIndexOf) {
+            callOperationWithoutExceptionCheck(operationArrayLastIndexOfNonStringIdentityValueContiguous, lengthGPR, storageGPR, valueRegs, indexGPR);
+            strictInt32Result(lengthGPR, node);
         } else {
             callOperationWithoutExceptionCheck(operationArrayIndexOfNonStringIdentityValueContiguous, lengthGPR, storageGPR, valueRegs, indexGPR);
             strictInt32Result(lengthGPR, node);
@@ -9961,18 +9998,24 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         case Array::Double:
             if (isArrayIncludes)
                 callOperation(operationArrayIncludesValueDouble, lengthGPR, storageGPR, searchElementRegs, indexGPR);
+            else if (isArrayLastIndexOf)
+                callOperation(operationArrayLastIndexOfValueDouble, lengthGPR, storageGPR, searchElementRegs, indexGPR);
             else
                 callOperation(operationArrayIndexOfValueDouble, lengthGPR, storageGPR, searchElementRegs, indexGPR);
             break;
         case Array::Int32:
             if (isArrayIncludes)
                 callOperation(operationArrayIncludesValueInt32, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementRegs, indexGPR);
+            else if (isArrayLastIndexOf)
+                callOperation(operationArrayLastIndexOfValueInt32, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementRegs, indexGPR);
             else
                 callOperation(operationArrayIndexOfValueInt32, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementRegs, indexGPR);
             break;
         case Array::Contiguous:
             if (isArrayIncludes)
                 callOperation(operationArrayIncludesValueInt32OrContiguous, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementRegs, indexGPR);
+            else if (isArrayLastIndexOf)
+                callOperation(operationArrayLastIndexOfValueInt32OrContiguous, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementRegs, indexGPR);
             else
                 callOperation(operationArrayIndexOfValueInt32OrContiguous, lengthGPR, LinkableConstant::globalObject(*this, node), storageGPR, searchElementRegs, indexGPR);
             break;
